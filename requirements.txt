@@ -1,0 +1,9 @@
+wfdb
+numpy
+scipy
+pandas
+matplotlib
+scikit-learn
+imbalanced-learn
+PyWavelets
+xgboost

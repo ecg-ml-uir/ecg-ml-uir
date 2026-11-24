@@ -1,0 +1,24 @@
+symbole,signification,classe AAMI,effectif
+N,battement normal,N,75052
+L,bloc de branche gauche,N,8075
+R,bloc de branche droit,N,7259
+V,extrasystole ventriculaire (PVC),V,7130
+/,battement stimulé (pacemaker),Q,7028
+A,extrasystole auriculaire,S,2546
++,changement de rythme (pas un battement),-,1291
+f,fusion stimulé + normal,Q,982
+F,fusion ventriculaire + normal,F,803
+~,changement de qualité du signal (pas un battement),-,616
+!,onde de flutter ventriculaire (pas un battement),-,472
+"""",commentaire (pas un battement),-,437
+j,échappement jonctionnel (nodal),N,229
+x,onde P non conduite (pas un battement),-,193
+a,extrasystole auriculaire aberrante,S,150
+|,artefact isolé (pas un battement),-,132
+E,échappement ventriculaire,V,106
+J,extrasystole jonctionnelle (nodale),S,83
+Q,battement non classable,Q,33
+e,échappement auriculaire,N,16
+[,début de fibrillation ventriculaire (pas un battement),-,6
+],fin de fibrillation ventriculaire (pas un battement),-,6
+S,extrasystole supraventriculaire,S,2

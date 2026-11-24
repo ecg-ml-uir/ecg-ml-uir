@@ -1,0 +1,17 @@
+# Environnement virtuel Python
+.venv/
+
+# Données MIT-BIH (à télécharger depuis PhysioNet, voir README)
+data/
+
+# Fichiers temporaires Python
+__pycache__/
+*.pyc
+
+# Cache et fichiers lourds générés
+outputs/cache/
+
+# Fichiers système / éditeur
+.vscode/
+.DS_Store
+Thumbs.db

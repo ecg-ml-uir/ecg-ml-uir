@@ -1,0 +1,1 @@
+"""Pipeline de classification des battements ECG (MIT-BIH)."""
