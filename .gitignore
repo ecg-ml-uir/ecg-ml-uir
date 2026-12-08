@@ -7,9 +7,15 @@ data/
 # Fichiers temporaires Python
 __pycache__/
 *.pyc
+.pytest_cache/
+.ipynb_checkpoints/
 
-# Cache et fichiers lourds générés
+# Fichiers lourds générés (se régénèrent avec etape6_dataset.ipynb)
 outputs/cache/
+outputs/datasets/
+
+# Archives
+*.zip
 
 # Fichiers système / éditeur
 .vscode/

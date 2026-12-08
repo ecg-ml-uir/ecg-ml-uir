@@ -1,0 +1,125 @@
+"""Point d'entrée unique du projet : tout le pipeline supervisé piloté par argparse.
+
+Exemples (depuis la racine du projet, environnement .venv activé) :
+
+    python main.py                                   # configuration de référence, XGBoost
+    python main.py --model logreg svm rf xgb         # plusieurs modèles
+    python main.py --norm minmax --model rf          # une seule option change
+    python main.py --pre 0.2 --post 0.4              # autre fenêtre autour du pic R
+    python main.py --features rr morpho              # seulement certaines familles de features
+    python main.py --lead both                       # MLII + seconde dérivation
+    python main.py --min-recall 0.8                  # seuil choisi sur DS1 avec recall >= 80 %
+    python main.py --help                            # toutes les options
+
+Protocole : validation croisée par patient sur DS1 (pour comparer), puis entraînement
+sur tout DS1 et test une seule fois sur DS2 (patients jamais vus).
+"""
+import argparse
+import json
+import time
+from pathlib import Path
+
+import pandas as pd
+
+from src.models import MODEL_NAMES
+from src.pipeline import FAMILIES, run_configuration
+
+
+def build_parser():
+    p = argparse.ArgumentParser(
+        description="Classification des battements ECG (MIT-BIH) : normal / anormal.",
+        formatter_class=argparse.ArgumentDefaultsHelpFormatter)
+
+    g = p.add_argument_group("Données")
+    g.add_argument("--data-dir", type=Path, default=Path("data/mitdb"), help="dossier des fichiers .hea/.dat/.atr")
+    g.add_argument("--output-dir", type=Path, default=Path("outputs/main"), help="dossier des résultats")
+    g.add_argument("--lead", choices=["MLII", "second", "both"], default="MLII",
+                   help="dérivation : MLII, la seconde (V1/V2/V4/V5) ou les deux")
+
+    g = p.add_argument_group("Prétraitement (étape 3)")
+    g.add_argument("--baseline", choices=["median", "highpass", "none"], default="median",
+                   help="retrait de la ligne de base")
+    g.add_argument("--filter", dest="filter_method", choices=["bandpass", "lowpass", "none"], default="bandpass",
+                   help="filtre Butterworth (aller-retour, sans déphasage)")
+    g.add_argument("--low", type=float, default=0.5, help="fréquence de coupure basse (Hz)")
+    g.add_argument("--high", type=float, default=40.0, help="fréquence de coupure haute (Hz)")
+    g.add_argument("--order", type=int, default=4, help="ordre du filtre")
+    g.add_argument("--norm", choices=["zscore", "minmax", "none"], default="zscore",
+                   help="normalisation par enregistrement")
+
+    g = p.add_argument_group("Segmentation (étape 4)")
+    g.add_argument("--pre", type=float, default=0.25, help="secondes avant le pic R")
+    g.add_argument("--post", type=float, default=0.45, help="secondes après le pic R")
+    g.add_argument("--search", type=float, default=0.05, help="demi-largeur de recalage du pic R (s)")
+    g.add_argument("--rr-local", type=int, default=10, help="nombre de battements pour le RR local")
+    g.add_argument("--no-align", action="store_true", help="ne pas recaler le pic R")
+    g.add_argument("--bbb-abnormal", action="store_true",
+                   help="compter les blocs de branche (L, R) comme anormaux (AAMI : normaux)")
+
+    g = p.add_argument_group("Features (étape 5)")
+    g.add_argument("--features", nargs="+", default=["all"], choices=["all"] + list(FAMILIES),
+                   help="familles de features à utiliser")
+
+    g = p.add_argument_group("Modèles et évaluation (étape 7)")
+    g.add_argument("--model", nargs="+", default=["xgb"], choices=MODEL_NAMES + ["all"],
+                   help="modèle(s) à entraîner")
+    g.add_argument("--balance", choices=["weights", "smote", "none"], default="weights",
+                   help="gestion du déséquilibre des classes")
+    g.add_argument("--cv", type=int, default=5, help="plis de la validation croisée par patient sur DS1 (0 = aucune)")
+    g.add_argument("--min-recall", type=float, default=None,
+                   help="choisir le seuil sur DS1 pour garder ce recall minimum (nécessite --cv)")
+
+    g = p.add_argument_group("Exécution")
+    g.add_argument("--jobs", type=int, default=-1, help="cœurs utilisés pour construire les datasets (-1 = tous)")
+    g.add_argument("--no-cache", action="store_true", help="tout recalculer sans utiliser outputs/cache")
+    g.add_argument("--name", default=None, help="nom de l'expérience (sinon généré à partir des options)")
+    return p
+
+
+def options_from_args(args):
+    preprocessing = {"baseline": args.baseline, "filter_method": args.filter_method, "norm": args.norm,
+                     "low": args.low, "high": args.high, "order": args.order}
+    segmentation = {"pre": args.pre, "post": args.post, "search_seconds": args.search,
+                    "local_window": args.rr_local, "align": not args.no_align, "bbb_abnormal": args.bbb_abnormal}
+    return preprocessing, segmentation
+
+
+def auto_name(args):
+    parts = [args.lead, args.baseline, args.filter_method, args.norm, f"w{args.pre:g}-{args.post:g}",
+             "+".join(args.features), args.balance]
+    if args.no_align:
+        parts.append("noalign")
+    if args.bbb_abnormal:
+        parts.append("bbb")
+    return "_".join(parts)
+
+
+def main(argv=None):
+    args = build_parser().parse_args(argv)
+    if args.min_recall is not None and args.cv < 2:
+        raise SystemExit("--min-recall a besoin de la validation croisée (--cv 5) pour choisir le seuil sur DS1.")
+    models = MODEL_NAMES if "all" in args.model else args.model
+    preprocessing, segmentation = options_from_args(args)
+    name = args.name or auto_name(args)
+
+    t0 = time.time()
+    res = run_configuration(name, models, args.lead, preprocessing, segmentation, args.features,
+                            args.balance, args.cv, args.data_dir, use_cache=not args.no_cache,
+                            n_jobs=args.jobs, min_recall=args.min_recall)
+
+    args.output_dir.mkdir(parents=True, exist_ok=True)
+    csv_path = args.output_dir / f"{name}.csv"
+    res.to_csv(csv_path, index=False)
+    config = {k: (str(v) if isinstance(v, Path) else v) for k, v in vars(args).items()}
+    (args.output_dir / f"{name}.json").write_text(json.dumps(config, indent=2, ensure_ascii=False))
+
+    cols = ["protocole", "model", "f1", "recall", "precision", "specificity", "balanced_acc", "roc_auc",
+            "recall_S", "recall_V", "recall_F"]
+    with pd.option_context("display.width", 200, "display.max_columns", 20):
+        print("\n" + res[cols].round(3).to_string(index=False))
+    print(f"\nRésultats : {csv_path}   ({time.time() - t0:.0f} s)")
+    return res
+
+
+if __name__ == "__main__":
+    main()
