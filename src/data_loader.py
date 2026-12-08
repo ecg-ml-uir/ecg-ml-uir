@@ -55,6 +55,19 @@ DS1 = ["101", "106", "108", "109", "112", "114", "115", "116", "118", "119", "12
 DS2 = ["100", "103", "105", "111", "113", "117", "121", "123", "200", "202", "210",
        "212", "213", "214", "219", "221", "222", "228", "231", "232", "233", "234"]   # test
 
+# --- Patients : 48 enregistrements pour 47 patients.
+# Les enregistrements 201 et 202 viennent du même patient (même bande analogique, cf. PhysioNet).
+# Le découpage de de Chazal met 201 dans DS1 et 202 dans DS2 : on le garde comme référence
+# (comparaison avec la littérature) et on ajoute un test « strict » sans 202.
+SAME_PATIENT = {"202": "201"}
+DS2_STRICT = [r for r in DS2 if r != "202"]   # 21 patients jamais vus pendant l'apprentissage
+
+
+def patient_id(record):
+    """Identifiant du patient d'un enregistrement (202 -> 201, sinon le numéro lui-même)."""
+    record = str(record)
+    return SAME_PATIENT.get(record, record)
+
 
 def list_records(data_dir):
     """Noms des enregistrements présents dans le dossier (d'après les fichiers .hea)."""

@@ -11,6 +11,7 @@ from sklearn.metrics import (accuracy_score, balanced_accuracy_score, confusion_
                              precision_score, recall_score, roc_auc_score, roc_curve)
 from sklearn.model_selection import GroupKFold
 
+from src.data_loader import DS2_STRICT, patient_id
 from src.models import build_pipeline, model_scores, subsample_stratified
 
 METRIC_LABELS = {
@@ -73,13 +74,14 @@ def fit_predict(name, X_train, y_train, X_test, balance="weights", svm_max_train
 
 
 def cross_validate_ds1(df, features, models, balance="weights", n_splits=5, seed=42, verbose=True):
-    """Validation croisée par patient sur DS1 (GroupKFold : un enregistrement n'est jamais
+    """Validation croisée par patient sur DS1 (GroupKFold : un patient n'est jamais
     à la fois dans l'apprentissage et la validation). DS2 n'est pas utilisé.
 
     Renvoie le tableau des métriques par modèle et les scores « hors pli » (out-of-fold).
     """
     X, y = df[features].to_numpy(float), df["label"].to_numpy(int)
-    groups, aami = df["record"].to_numpy(), df["aami"].to_numpy()
+    groups = df["record"].astype(str).map(patient_id).to_numpy()   # regroupement par PATIENT
+    aami = df["aami"].to_numpy()
     folds = list(GroupKFold(n_splits=n_splits).split(X, y, groups))
     rows, oof = [], {}
     for name in models:
@@ -121,6 +123,23 @@ def evaluate_on_ds2(ds1, ds2, features, models, balance="weights", seed=42, verb
                   f"spécificité={m['specificity']:.3f}  recall S={m['recall_S']:.2f}  V={m['recall_V']:.2f}  "
                   f"F={m['recall_F']:.2f}  ({t:.0f} s)", flush=True)
     return results_table(rows), preds, scores, pipes
+
+
+def strict_mask(df):
+    """Battements de DS2 venant de patients absents de DS1 (tout DS2 sauf l'enregistrement 202)."""
+    return df["record"].astype(str).isin(DS2_STRICT).to_numpy()
+
+
+def evaluate_subset(ds2, preds, scores, mask, models):
+    """Métriques sur une partie de DS2 (ex. test strict), à partir des prédictions déjà faites."""
+    y, aami = ds2["label"].to_numpy()[mask], ds2["aami"].to_numpy()[mask]
+    rows = []
+    for name in models:
+        s = scores.get(name)
+        m = compute_metrics(y, preds[name][mask], None if s is None else s[mask], aami)
+        m.update(model=name)
+        rows.append(m)
+    return results_table(rows)
 
 
 def results_table(rows):
