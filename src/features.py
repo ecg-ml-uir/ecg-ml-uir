@@ -23,7 +23,11 @@ def extract_rr_features(segmented: SegmentedBeats) -> pd.DataFrame:
 
 
 def extract_statistical_features(segmented: SegmentedBeats) -> pd.DataFrame:
-    """Extrait quatre features statistiques par dérivation."""
+    """Extrait trois features statistiques par dérivation.
+
+    Le RMS n'est plus calculé : sur un signal centré, il est identique à
+    l'écart-type (corrélation de 1,00 sur DS1).
+    """
 
     beats = np.asarray(segmented.beats, dtype=float)
 
@@ -43,7 +47,6 @@ def extract_statistical_features(segmented: SegmentedBeats) -> pd.DataFrame:
 
         features[f"{prefix}_mean"] = np.mean(x, axis=1)
         features[f"{prefix}_std"] = np.std(x, axis=1)
-        features[f"{prefix}_rms"] = np.sqrt(np.mean(x**2, axis=1))
         features[f"{prefix}_energy"] = np.sum(x**2, axis=1)
 
     return pd.DataFrame(features)
@@ -317,22 +320,6 @@ def extract_frequency_features(
             axis=1
         )
 
-        df = freqs[1] - freqs[0]
-
-        # Puissance dans trois bandes fréquentielles
-        bands = {
-            "psd_low": (0.5, 8),
-            "psd_mid": (8, 20),
-            "psd_high": (20, 40)
-        }
-
-        for name, (fmin, fmax) in bands.items():
-            mask = (freqs >= fmin) & (freqs < fmax)
-
-            features[f"{prefix}_{name}"] = (
-                np.sum(psd[:, mask], axis=1) * df
-            )
-
         # Analyser uniquement les fréquences de 0.5 à 40 Hz
         mask = (freqs >= 0.5) & (freqs <= 40)
 
@@ -345,6 +332,20 @@ def extract_frequency_features(
         safe_total = np.where(
             total_power > 0, total_power, 1.0
         )
+
+        # Part de la puissance dans trois bandes fréquentielles.
+        # Les proportions ne dépendent pas de l'amplitude propre au patient.
+        bands = {
+            "psd_low_ratio": (0.5, 8),
+            "psd_mid_ratio": (8, 20),
+            "psd_high_ratio": (20, 40)
+        }
+
+        for name, (fmin, fmax) in bands.items():
+            band = (f >= fmin) & (f < fmax)
+            ratio = np.sum(power[:, band], axis=1) / safe_total
+            ratio[total_power <= 0] = np.nan
+            features[f"{prefix}_{name}"] = ratio
 
         # Centroïde spectral (Hz)
         centroid = np.sum(
@@ -375,7 +376,7 @@ def extract_frequency_features(
 
 
 def extract_dwt_features(segmented: SegmentedBeats) -> pd.DataFrame:
-    """Calcule cinq énergies DWT db4 par dérivation."""
+    """Calcule quatre énergies relatives DWT db4 par dérivation (A4, D4, D3, D2)."""
 
     import pywt
 
@@ -415,15 +416,26 @@ def extract_dwt_features(segmented: SegmentedBeats) -> pd.DataFrame:
             mode="symmetric"
         )
 
-        # Ordre des coefficients : A4, D4, D3, D2, D1
-        names = ["a4", "d4", "d3", "d2", "d1"]
+        # Ordre des coefficients : A4, D4, D3, D2, D1.
+        # D1 (90-180 Hz à 360 Hz) est ignoré : après le filtre passe-bande
+        # à 40 Hz, il ne contient plus que du bruit (0,002 % de l'énergie).
+        names = ["a4", "d4", "d3", "d2"]
 
-        for name, coeff in zip(names, coefficients):
+        energies = np.stack(
+            [np.sum(coeff ** 2, axis=1) for coeff in coefficients[:4]],
+            axis=1
+        )
+        total = np.sum(energies, axis=1)
 
-            # Somme des carrés des coefficients
-            energy = np.sum(coeff ** 2, axis=1)
+        for i, name in enumerate(names):
 
-            features[f"{prefix}_dwt_{name}_energy"] = energy
+            # Part de l'énergie de chaque niveau (indépendante de l'amplitude)
+            features[f"{prefix}_dwt_{name}_ratio"] = np.divide(
+                energies[:, i],
+                total,
+                out=np.full(len(x), np.nan),
+                where=total > 0
+            )
 
     return pd.DataFrame(features)
 

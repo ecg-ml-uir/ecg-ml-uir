@@ -59,11 +59,16 @@ def build_record_dataset(
 def build_multi_record_dataset(
     records,
     data_dir,
-    lead="both",
+    lead="MLII",
     preprocessing_kwargs=None,
     segmentation_kwargs=None
 ):
-    """Construit le dataset de plusieurs enregistrements MIT-BIH."""
+    """Construit le dataset de plusieurs enregistrements MIT-BIH.
+
+    lead="MLII" par défaut : seule dérivation présente partout. La seconde
+    dérivation change selon l'enregistrement (V1, V2, V4 ou V5) ; "both" est
+    donc réservé à l'expérience comparative des dérivations.
+    """
 
     from src.preprocessing import prepare_record
     from src.segmentation import segment_record
