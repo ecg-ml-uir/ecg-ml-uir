@@ -41,17 +41,17 @@ exécution d'une configuration prend 1 à 3 minutes, les suivantes quelques seco
 ## Avancement (prototype 1)
 | Étape | Notebook / script | Module | Contenu |
 |---|---|---|---|
-| 1 | `etape1_exploration.ipynb` | | Lecture d'un enregistrement, figures du signal et des annotations (100, 208, 232) |
-| 2 | `etape2_classes.ipynb` | `src/data_loader.py` | Classes AAMI, label normal/anormal, comptage, découpage DS1/DS2 |
-| 3 | `etape3_pretraitement.ipynb` + `etape3_pretraitement.py` | `src/preprocessing.py` | Ligne de base (médianes 200/600 ms), Butterworth 0,5-40 Hz, z-score / min-max, spectre de Welch |
-| 4 | `etape4_segmentation.ipynb` + `etape4_segmentation.py` | `src/segmentation.py` | Recalage du pic R (±50 ms), fenêtres -0,25 s / +0,45 s, intervalles RR |
-| 5 | `etape5_features.ipynb` | `src/features.py` | 37 features par battement (MLII) : RR, statistiques, morphologie QRS, Welch, DWT, STFT, CWT |
-| 6 | `etape6_dataset.ipynb` | `src/dataset.py` | Tableau DS1 (50 994 battements) et DS2 (49 685), analyse des features sur DS1 |
-| 7 | `etape7_classification.ipynb` | `src/models.py`, `src/evaluate.py` | 6 modèles, déséquilibre des classes, seuil de décision, test sur DS2 |
-| 8 | `etape8_experiences.ipynb` + `main.py` | `src/pipeline.py` | Pipeline argparse, expériences « un paramètre à la fois », réglage, analyse des erreurs |
+| 1 | `prototype1/etape1_exploration.ipynb` | | Lecture d'un enregistrement, figures du signal et des annotations (100, 208, 232) |
+| 2 | `prototype1/etape2_classes.ipynb` | `src/data_loader.py` | Classes AAMI, label normal/anormal, comptage, découpage DS1/DS2 |
+| 3 | `prototype1/etape3_pretraitement.ipynb` + `prototype1/etape3_pretraitement.py` | `src/preprocessing.py` | Ligne de base (médianes 200/600 ms), Butterworth 0,5-40 Hz, z-score / min-max, spectre de Welch |
+| 4 | `prototype1/etape4_segmentation.ipynb` + `prototype1/etape4_segmentation.py` | `src/segmentation.py` | Recalage du pic R (±50 ms), fenêtres -0,25 s / +0,45 s, intervalles RR |
+| 5 | `prototype1/etape5_features.ipynb` | `src/features.py` | 37 features par battement (MLII) : RR, statistiques, morphologie QRS, Welch, DWT, STFT, CWT |
+| 6 | `prototype1/etape6_dataset.ipynb` | `src/dataset.py` | Tableau DS1 (50 994 battements) et DS2 (49 685), analyse des features sur DS1 |
+| 7 | `prototype1/etape7_classification.ipynb` | `src/models.py`, `src/evaluate.py` | 6 modèles, déséquilibre des classes, seuil de décision, test sur DS2 |
+| 8 | `prototype1/etape8_experiences.ipynb` + `main.py` | `src/pipeline.py` | Pipeline argparse, expériences « un paramètre à la fois », réglage, analyse des erreurs |
 
-Les scripts `etape3_pretraitement.py` et `etape4_segmentation.py` se lancent aussi en ligne de commande
-(options avec argparse, voir `python etape4_segmentation.py --help`).
+Les scripts `prototype1/etape3_pretraitement.py` et `prototype1/etape4_segmentation.py` se lancent aussi en ligne de commande
+(options avec argparse, voir `python prototype1/etape4_segmentation.py --help`).
 
 ## Résultats principaux (test sur DS2, 22 patients jamais vus)
 | Modèle | F1 | Recall | Précision | Spécificité | Recall S | Recall V |
@@ -83,11 +83,16 @@ python -m pytest tests
 
 ## Structure
 ```
-├── main.py              # point d'entrée unique (argparse)
-├── src/                 # modules Python réutilisables (importés par les notebooks et main.py)
-├── tests/               # tests unitaires
-├── etape*.ipynb         # un notebook par étape
-├── etape*.py            # scripts en ligne de commande (étapes 3 et 4)
-├── outputs/             # figures et résultats (datasets et cache non versionnés)
+├── main.py              # point d'entrée unique (argparse), commun aux prototypes
+├── src/                 # modules Python réutilisables, communs aux prototypes
+├── tests/               # tests unitaires (python -m pytest tests)
+├── data/mitdb/          # fichiers MIT-BIH (non versionnés)
+├── outputs/             # figures et résultats de toutes les étapes (datasets et cache non versionnés)
+├── prototype1/          # pipeline supervisé : notebooks etape1 à etape8, scripts etape3/etape4
+│   └── docs/            # rapport et présentation du prototype 1
+├── prototype2/          # réduction de dimension (PCA, sélection de features)
+├── prototype3/          # analyse sans annotations (pics R, clustering, pseudo-labels)
 └── requirements.txt
 ```
+Les notebooks se lancent depuis leur dossier (VS Code, kernel `.venv`) : leur première cellule
+remet le dossier de travail à la racine du projet.

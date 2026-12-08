@@ -1,4 +1,14 @@
 """Étape 3 : visualiser et comparer le prétraitement sur un ECG réel."""
+# --- chemins du projet (ajouté par organiser_prototype1.py) ---
+import sys as _sys
+from pathlib import Path as _Path
+
+_ROOT = _Path(__file__).resolve().parents[1]   # racine du projet (contient src/)
+for _p in (_ROOT, _ROOT / "prototype1"):
+    if str(_p) not in _sys.path:
+        _sys.path.insert(0, str(_p))
+# ---------------------------------------------------------------------------
+
 import argparse
 from pathlib import Path
 
