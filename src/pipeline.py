@@ -126,9 +126,11 @@ def run_configuration(name, models=("xgb",), lead="MLII", preprocessing=None, se
     """Une expérience complète : datasets -> (validation croisée sur DS1) -> test DS1 -> DS2.
 
     Renvoie un DataFrame avec une ligne par (modèle, protocole) :
-    protocole 'CV DS1' (sert à DÉCIDER) et 'test DS2' (résultat final, pour information).
+    protocole 'CV DS1' (sert à DÉCIDER), 'test DS2' (découpage de référence de de Chazal) et
+    'test DS2 strict (sans 202)' : seulement des patients absents de DS1 (202 = même patient que 201).
     """
-    from src.evaluate import best_threshold, compute_metrics, cross_validate_ds1, evaluate_on_ds2
+    from src.evaluate import (best_threshold, compute_metrics, cross_validate_ds1, evaluate_on_ds2,
+                              evaluate_subset, strict_mask)
 
     if verbose:
         print(f"[{name}]", flush=True)
@@ -144,6 +146,9 @@ def run_configuration(name, models=("xgb",), lead="MLII", preprocessing=None, se
     test, preds, scores, _ = evaluate_on_ds2(ds1, ds2, features, list(models), balance, verbose=False)
     test.insert(0, "protocole", "test DS2")
     rows.append(test)
+    strict = evaluate_subset(ds2, preds, scores, strict_mask(ds2), list(models))
+    strict.insert(0, "protocole", "test DS2 strict (sans 202)")
+    rows.append(strict)
     if min_recall is not None and oof:
         y1, y2 = ds1["label"].to_numpy(), ds2["label"].to_numpy()
         extra = []
@@ -162,6 +167,6 @@ def run_configuration(name, models=("xgb",), lead="MLII", preprocessing=None, se
     res["n_train"], res["n_test"] = len(ds1), len(ds2)
     if verbose:
         for _, r in res.iterrows():
-            print(f"   {r['protocole'][:8]:8s} {r['model']:6s} F1={r['f1']:.3f} recall={r['recall']:.3f} "
+            print(f"   {r['protocole'][:15]:15s} {r['model']:6s} F1={r['f1']:.3f} recall={r['recall']:.3f} "
                   f"précision={r['precision']:.3f} S={r['recall_S']:.2f} V={r['recall_V']:.2f}", flush=True)
     return res
