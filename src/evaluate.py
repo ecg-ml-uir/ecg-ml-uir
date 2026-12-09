@@ -9,6 +9,7 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import (accuracy_score, balanced_accuracy_score, confusion_matrix, f1_score,
                              precision_score, recall_score, roc_auc_score, roc_curve)
+from sklearn.base import clone
 from sklearn.model_selection import GroupKFold
 
 from src.data_loader import DS2_STRICT, patient_id
@@ -65,7 +66,8 @@ def fit_predict(name, X_train, y_train, X_test, balance="weights", svm_max_train
     Xtr, ytr = np.asarray(X_train), np.asarray(y_train)
     if name == "svm":
         Xtr, ytr = subsample_stratified(Xtr, ytr, svm_max_train, seed)
-    pipe = build_pipeline(name, balance, ytr, seed, reducer)
+    # une copie neuve du réducteur à chaque entraînement : il n'apprend que sur ces données-là
+    pipe = build_pipeline(name, balance, ytr, seed, None if reducer is None else clone(reducer))
     t0 = time.time()
     pipe.fit(Xtr, ytr)
     t = time.time() - t0
@@ -73,7 +75,7 @@ def fit_predict(name, X_train, y_train, X_test, balance="weights", svm_max_train
     return pipe.predict(X_test), model_scores(pipe, X_test), t, pipe
 
 
-def cross_validate_ds1(df, features, models, balance="weights", n_splits=5, seed=42, verbose=True):
+def cross_validate_ds1(df, features, models, balance="weights", n_splits=5, seed=42, verbose=True, reducer=None):
     """Validation croisée par patient sur DS1 (GroupKFold : un patient n'est jamais
     à la fois dans l'apprentissage et la validation). DS2 n'est pas utilisé.
 
@@ -90,7 +92,7 @@ def cross_validate_ds1(df, features, models, balance="weights", n_splits=5, seed
         t_total = 0.0
         fold_f1 = []
         for tr, va in folds:
-            p, s, t, _ = fit_predict(name, X[tr], y[tr], X[va], balance, seed=seed)
+            p, s, t, _ = fit_predict(name, X[tr], y[tr], X[va], balance, seed=seed, reducer=reducer)
             pred[va] = p
             if s is not None:
                 score[va] = s
@@ -107,13 +109,13 @@ def cross_validate_ds1(df, features, models, balance="weights", n_splits=5, seed
     return results_table(rows), oof
 
 
-def evaluate_on_ds2(ds1, ds2, features, models, balance="weights", seed=42, verbose=True):
+def evaluate_on_ds2(ds1, ds2, features, models, balance="weights", seed=42, verbose=True, reducer=None):
     """Entraînement sur tout DS1, évaluation UNE fois sur DS2 (patients jamais vus)."""
     Xtr, ytr = ds1[features].to_numpy(float), ds1["label"].to_numpy(int)
     Xte, yte = ds2[features].to_numpy(float), ds2["label"].to_numpy(int)
     rows, preds, scores, pipes = [], {}, {}, {}
     for name in models:
-        p, s, t, pipe = fit_predict(name, Xtr, ytr, Xte, balance, seed=seed)
+        p, s, t, pipe = fit_predict(name, Xtr, ytr, Xte, balance, seed=seed, reducer=reducer)
         m = compute_metrics(yte, p, s, ds2["aami"].to_numpy())
         m.update(model=name, train_time_s=round(t, 1))
         rows.append(m)
