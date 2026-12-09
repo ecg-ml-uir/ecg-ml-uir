@@ -9,6 +9,8 @@ Exemples (depuis la racine du projet, environnement .venv activé) :
     python main.py --features rr morpho              # seulement certaines familles de features
     python main.py --lead both                       # MLII + seconde dérivation
     python main.py --min-recall 0.8                  # seuil choisi sur DS1 avec recall >= 80 %
+    python main.py --dim-red pca --k 8               # prototype 2 : PCA à 8 composantes
+    python main.py --dim-red anova --k 10            # prototype 2 : 10 features choisies par ANOVA
     python main.py --help                            # toutes les options
 
 Protocole : validation croisée par patient sur DS1 (pour comparer), puis entraînement
@@ -23,6 +25,7 @@ import pandas as pd
 
 from src.models import MODEL_NAMES
 from src.pipeline import FAMILIES, run_configuration
+from src.reduction import REDUCTION_METHODS, make_reducer
 
 
 def build_parser():
@@ -60,6 +63,12 @@ def build_parser():
     g.add_argument("--features", nargs="+", default=["all"], choices=["all"] + list(FAMILIES),
                    help="familles de features à utiliser")
 
+    g = p.add_argument_group("Réduction de dimension (prototype 2)")
+    g.add_argument("--dim-red", choices=["none"] + list(REDUCTION_METHODS), default="none",
+                   help="pca, sélection anova / mi (filtre), rfe (wrapper), rf (importance du Random Forest)")
+    g.add_argument("--k", type=float, default=None,
+                   help="nombre de composantes ou de features gardées (PCA : un nombre < 1 = part de variance)")
+
     g = p.add_argument_group("Modèles et évaluation (étape 7)")
     g.add_argument("--model", nargs="+", default=["xgb"], choices=MODEL_NAMES + ["all"],
                    help="modèle(s) à entraîner")
@@ -91,6 +100,8 @@ def auto_name(args):
         parts.append("noalign")
     if args.bbb_abnormal:
         parts.append("bbb")
+    if args.dim_red != "none":
+        parts.append(f"{args.dim_red}{args.k:g}")
     return "_".join(parts)
 
 
@@ -99,13 +110,19 @@ def main(argv=None):
     if args.min_recall is not None and args.cv < 2:
         raise SystemExit("--min-recall a besoin de la validation croisée (--cv 5) pour choisir le seuil sur DS1.")
     models = MODEL_NAMES if "all" in args.model else args.model
+    reducer = None
+    if args.dim_red != "none":
+        if args.k is None:
+            raise SystemExit("--dim-red a besoin de --k (nombre de composantes ou de features).")
+        k = args.k if (args.dim_red == "pca" and args.k < 1) else int(args.k)
+        reducer = make_reducer(args.dim_red, k)
     preprocessing, segmentation = options_from_args(args)
     name = args.name or auto_name(args)
 
     t0 = time.time()
     res = run_configuration(name, models, args.lead, preprocessing, segmentation, args.features,
                             args.balance, args.cv, args.data_dir, use_cache=not args.no_cache,
-                            n_jobs=args.jobs, min_recall=args.min_recall)
+                            n_jobs=args.jobs, min_recall=args.min_recall, reducer=reducer)
 
     args.output_dir.mkdir(parents=True, exist_ok=True)
     csv_path = args.output_dir / f"{name}.csv"

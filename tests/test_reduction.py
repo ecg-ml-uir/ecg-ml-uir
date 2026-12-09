@@ -44,6 +44,12 @@ class TestReduction(unittest.TestCase):
         self.assertTrue(1 <= k <= 10)
         self.assertGreaterEqual(np.cumsum(pca.explained_variance_ratio_)[k - 1], 0.95)
 
+    def test_main_option(self):
+        from main import build_parser
+        args = build_parser().parse_args(["--dim-red", "pca", "--k", "8"])
+        self.assertEqual((args.dim_red, args.k), ("pca", 8.0))
+        self.assertEqual(build_parser().parse_args([]).dim_red, "none")
+
     def test_unknown_method(self):
         with self.assertRaises(ValueError):
             make_reducer("magie", 3)

@@ -1,0 +1,10 @@
+configuration,type,méthode,k,F1 (CV DS1),recall S (CV DS1),règle respectée
+ANOVA,sélection,anova,,,,False
+Info. mutuelle,sélection,mi,10.0,0.604519583797237,0.5575564971751413,True
+RFE,sélection,rfe,,,,False
+Random Forest,sélection,rf,3.0,0.6249763723518098,0.552436440677966,True
+PCA (étape 9),extraction,pca,25.0,0.569491951987836,0.5879237288135593,True
+RR,sélection (physiologie),subset:RR,8.0,0.6120674035151296,0.715042372881356,True
+RR relatifs,sélection (physiologie),subset:RR relatifs,4.0,0.6584043377226956,0.711864406779661,True
+RR relatifs + QRS,sélection (physiologie),subset:RR relatifs + QRS,10.0,0.560243522582472,0.548728813559322,False
+RR + QRS,sélection (physiologie),subset:RR + QRS,14.0,0.6355552057920831,0.5444915254237288,False
