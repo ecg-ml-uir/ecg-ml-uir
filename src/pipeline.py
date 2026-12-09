@@ -122,8 +122,11 @@ def load_or_build(split, data_dir="data/mitdb", lead="MLII", preprocessing=None,
 
 def run_configuration(name, models=("xgb",), lead="MLII", preprocessing=None, segmentation=None,
                       families="all", balance="weights", cv_folds=5, data_dir="data/mitdb",
-                      cache_dir="outputs/cache", use_cache=True, n_jobs=-1, min_recall=None, verbose=True):
+                      cache_dir="outputs/cache", use_cache=True, n_jobs=-1, min_recall=None, verbose=True,
+                      reducer=None):
     """Une expérience complète : datasets -> (validation croisée sur DS1) -> test DS1 -> DS2.
+
+    reducer : réduction de dimension du prototype 2 (src/reduction.make_reducer), ou None.
 
     Renvoie un DataFrame avec une ligne par (modèle, protocole) :
     protocole 'CV DS1' (sert à DÉCIDER), 'test DS2' (découpage de référence de de Chazal) et
@@ -140,10 +143,10 @@ def run_configuration(name, models=("xgb",), lead="MLII", preprocessing=None, se
     rows = []
     oof = {}
     if cv_folds and cv_folds > 1:
-        cv, oof = cross_validate_ds1(ds1, features, list(models), balance, cv_folds, verbose=False)
+        cv, oof = cross_validate_ds1(ds1, features, list(models), balance, cv_folds, verbose=False, reducer=reducer)
         cv.insert(0, "protocole", "CV DS1")
         rows.append(cv)
-    test, preds, scores, _ = evaluate_on_ds2(ds1, ds2, features, list(models), balance, verbose=False)
+    test, preds, scores, _ = evaluate_on_ds2(ds1, ds2, features, list(models), balance, verbose=False, reducer=reducer)
     test.insert(0, "protocole", "test DS2")
     rows.append(test)
     strict = evaluate_subset(ds2, preds, scores, strict_mask(ds2), list(models))
