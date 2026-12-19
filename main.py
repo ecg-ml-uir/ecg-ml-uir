@@ -2,8 +2,8 @@
 
 Exemples (depuis la racine du projet, environnement .venv activé) :
 
-    python main.py                                   # configuration de référence, XGBoost
-    python main.py --model logreg svm rf xgb         # plusieurs modèles
+    python main.py                                   # baseline, régression logistique
+    python main.py --model logreg knn svm rf xgb         # plusieurs modèles
     python main.py --norm minmax --model rf          # une seule option change
     python main.py --pre 0.2 --post 0.4              # autre fenêtre autour du pic R
     python main.py --features rr morpho              # seulement certaines familles de features
@@ -13,8 +13,9 @@ Exemples (depuis la racine du projet, environnement .venv activé) :
     python main.py --dim-red anova --k 10            # prototype 2 : 10 features choisies par ANOVA
     python main.py --help                            # toutes les options
 
-Protocole : validation croisée par patient sur DS1 (pour comparer), puis entraînement
-sur tout DS1 et test une seule fois sur DS2 (patients jamais vus).
+Protocole : validation croisée par patient sur DS1 par défaut.
+Le test DS2 est facultatif (--final-test), après gel de la configuration ;
+le test strict exclut 202.
 """
 import argparse
 import json
@@ -70,7 +71,7 @@ def build_parser():
                    help="nombre de composantes ou de features gardées (PCA : un nombre < 1 = part de variance)")
 
     g = p.add_argument_group("Modèles et évaluation (étape 7)")
-    g.add_argument("--model", nargs="+", default=["xgb"], choices=MODEL_NAMES + ["all"],
+    g.add_argument("--model", nargs="+", default=["logreg"], choices=MODEL_NAMES + ["all"],
                    help="modèle(s) à entraîner")
     g.add_argument("--balance", choices=["weights", "smote", "none"], default="weights",
                    help="gestion du déséquilibre des classes")
@@ -79,6 +80,7 @@ def build_parser():
                    help="choisir le seuil sur DS1 pour garder ce recall minimum (nécessite --cv)")
 
     g = p.add_argument_group("Exécution")
+    g.add_argument("--final-test", action="store_true", help="autoriser explicitement le test DS2 après gel des choix")
     g.add_argument("--jobs", type=int, default=-1, help="cœurs utilisés pour construire les datasets (-1 = tous)")
     g.add_argument("--no-cache", action="store_true", help="tout recalculer sans utiliser outputs/cache")
     g.add_argument("--name", default=None, help="nom de l'expérience (sinon généré à partir des options)")
@@ -122,7 +124,7 @@ def main(argv=None):
     t0 = time.time()
     res = run_configuration(name, models, args.lead, preprocessing, segmentation, args.features,
                             args.balance, args.cv, args.data_dir, use_cache=not args.no_cache,
-                            n_jobs=args.jobs, min_recall=args.min_recall, reducer=reducer)
+                            n_jobs=args.jobs, min_recall=args.min_recall, reducer=reducer, test_ds2=args.final_test)
 
     args.output_dir.mkdir(parents=True, exist_ok=True)
     csv_path = args.output_dir / f"{name}.csv"

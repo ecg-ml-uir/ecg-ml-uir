@@ -8,7 +8,6 @@ puis appliquées telles quelles aux données de test : aucune fuite d'informatio
 import numpy as np
 from imblearn.over_sampling import SMOTE
 from imblearn.pipeline import Pipeline as ImbPipeline
-from sklearn.dummy import DummyClassifier
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LogisticRegression
@@ -17,9 +16,9 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.svm import SVC
 
-MODEL_NAMES = ["dummy", "logreg", "svm", "rf", "knn", "xgb"]
+MODEL_NAMES = ["logreg", "knn", "svm", "rf", "xgb"]
+BASELINE_MODEL = "logreg"
 MODEL_LABELS = {
-    "dummy": "Dummy (toujours normal)",
     "logreg": "Régression logistique",
     "svm": "SVM (noyau RBF)",
     "rf": "Random Forest",
@@ -43,8 +42,6 @@ def make_classifier(name, balance="weights", y_train=None, seed=42):
     """
     weighted = balance == "weights"
     cw = "balanced" if weighted else None
-    if name == "dummy":
-        return DummyClassifier(strategy="most_frequent")
     if name == "logreg":
         return LogisticRegression(max_iter=5000, C=1.0, class_weight=cw)
     if name == "svm":
@@ -72,7 +69,7 @@ def build_pipeline(name, balance="weights", y_train=None, seed=42, reducer=None)
     if reducer is not None:
         steps.append(("reduce", reducer))
     clf = make_classifier(name, balance, y_train, seed)
-    if balance == "smote" and name != "dummy":
+    if balance == "smote":
         steps += [("smote", SMOTE(random_state=seed)), ("clf", clf)]
         return ImbPipeline(steps)
     steps.append(("clf", clf))

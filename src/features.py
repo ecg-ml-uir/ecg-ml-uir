@@ -417,8 +417,8 @@ def extract_dwt_features(segmented: SegmentedBeats) -> pd.DataFrame:
         )
 
         # Ordre des coefficients : A4, D4, D3, D2, D1.
-        # D1 (90-180 Hz à 360 Hz) est ignoré : après le filtre passe-bande
-        # à 40 Hz, il ne contient plus que du bruit (0,002 % de l'énergie).
+        # D1 (bande dyadique nominale 90-180 Hz à 360 Hz) est exclu :
+        # le passe-bande 40 Hz atténue fortement cette zone, sans garantir une énergie nulle.
         names = ["a4", "d4", "d3", "d2"]
 
         energies = np.stack(

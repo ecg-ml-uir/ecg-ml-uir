@@ -10,7 +10,7 @@ import pandas as pd
 from sklearn.metrics import (accuracy_score, balanced_accuracy_score, confusion_matrix, f1_score,
                              precision_score, recall_score, roc_auc_score, roc_curve)
 from sklearn.base import clone
-from sklearn.model_selection import GroupKFold
+from sklearn.model_selection import GroupKFold, StratifiedGroupKFold
 
 from src.data_loader import DS2_STRICT, patient_id
 from src.models import build_pipeline, model_scores, subsample_stratified
@@ -75,7 +75,7 @@ def fit_predict(name, X_train, y_train, X_test, balance="weights", svm_max_train
     return pipe.predict(X_test), model_scores(pipe, X_test), t, pipe
 
 
-def cross_validate_ds1(df, features, models, balance="weights", n_splits=5, seed=42, verbose=True, reducer=None):
+def cross_validate_ds1(df, features, models, balance="weights", n_splits=5, seed=42, verbose=True, reducer=None, *, splitter="group", return_details=False, fold_assignment=None):
     """Validation croisée par patient sur DS1 (GroupKFold : un patient n'est jamais
     à la fois dans l'apprentissage et la validation). DS2 n'est pas utilisé.
 
@@ -84,29 +84,60 @@ def cross_validate_ds1(df, features, models, balance="weights", n_splits=5, seed
     X, y = df[features].to_numpy(float), df["label"].to_numpy(int)
     groups = df["record"].astype(str).map(patient_id).to_numpy()   # regroupement par PATIENT
     aami = df["aami"].to_numpy()
-    folds = list(GroupKFold(n_splits=n_splits).split(X, y, groups))
-    rows, oof = [], {}
+    if splitter == "group":
+        cv = GroupKFold(n_splits=n_splits)
+    elif splitter == "stratified":
+        cv = StratifiedGroupKFold(n_splits=n_splits, shuffle=True, random_state=seed)
+    else:
+        raise ValueError("splitter doit être group ou stratified")
+    if fold_assignment is None:
+        folds = list(cv.split(X, y, groups))
+    else:
+        assignment = np.array([fold_assignment[g] for g in groups])
+        folds = [(np.flatnonzero(assignment != i), np.flatnonzero(assignment == i))
+                 for i in sorted(set(assignment))]
+        if len(folds) != n_splits:
+            raise ValueError("Affectation fixe incomplète.")
+    rows, oof, detail, patients, selected = [], {}, [], [], []
+    from src.reduction import selected_features
     for name in models:
         pred = np.zeros(len(y), dtype=int)
         score = np.full(len(y), np.nan)
         t_total = 0.0
         fold_f1 = []
-        for tr, va in folds:
-            p, s, t, _ = fit_predict(name, X[tr], y[tr], X[va], balance, seed=seed, reducer=reducer)
+        for fold, (tr, va) in enumerate(folds, 1):
+            assert not set(groups[tr]) & set(groups[va])
+            p, s, t, pipe = fit_predict(name, X[tr], y[tr], X[va], balance, seed=seed, reducer=reducer)
             pred[va] = p
             if s is not None:
                 score[va] = s
             t_total += t
-            fold_f1.append(f1_score(y[va], p, zero_division=0))
+            metrics = compute_metrics(y[va], p, s, aami[va])
+            fold_f1.append(metrics["f1"])
+            metrics.update(model=name, fold=fold, n_patients=len(set(groups[va])),
+                           patients=" ".join(sorted(set(groups[va]))), n_train=len(tr), n_validation=len(va),
+                           train_time_s=t, **{f"n_{c}": int((aami[va] == c).sum()) for c in "NSVF"})
+            detail.append(metrics)
+            chosen = selected_features(pipe, features)
+            if chosen is not None:
+                selected.extend(dict(model=name, fold=fold, feature=f, selected=f in chosen) for f in features)
+            for patient in sorted(set(groups[va])):
+                mask = groups[va] == patient
+                pm = compute_metrics(y[va][mask], p[mask], None if s is None else s[mask], aami[va][mask])
+                pm.update(model=name, fold=fold, patient=patient, n_beats=int(mask.sum()),
+                          **{f"n_{c}": int((aami[va][mask] == c).sum()) for c in "NSVF"})
+                patients.append(pm)
         m = compute_metrics(y, pred, score if np.isfinite(score).all() else None, aami)
         # F1 global sur les prédictions hors pli + dispersion entre plis (5 groupes de patients)
-        m.update(model=name, train_time_s=round(t_total, 1), f1_std_folds=float(np.std(fold_f1)))
+        m.update(model=name, train_time_s=round(t_total, 1), f1_std_folds=float(np.std(fold_f1)), f1_mean_folds=float(np.mean(fold_f1)),
+                 f1_min_folds=float(np.min(fold_f1)), f1_max_folds=float(np.max(fold_f1)))
         rows.append(m)
         oof[name] = score
         if verbose:
             print(f"[CV DS1] {name:7s} F1={m['f1']:.3f}  recall={m['recall']:.3f}  précision={m['precision']:.3f}  "
                   f"recall S={m['recall_S']:.2f}  V={m['recall_V']:.2f}  ({t_total:.0f} s)", flush=True)
-    return results_table(rows), oof
+    result = (results_table(rows), oof)
+    return (*result, pd.DataFrame(detail), pd.DataFrame(patients), pd.DataFrame(selected)) if return_details else result
 
 
 def evaluate_on_ds2(ds1, ds2, features, models, balance="weights", seed=42, verbose=True, reducer=None):
@@ -146,7 +177,7 @@ def evaluate_subset(ds2, preds, scores, mask, models):
 
 def results_table(rows):
     cols = ["model", "accuracy", "balanced_acc", "precision", "recall", "specificity", "f1", "macro_f1",
-            "roc_auc", "recall_S", "recall_V", "recall_F", "f1_std_folds", "tn", "fp", "fn", "tp", "train_time_s"]
+            "roc_auc", "recall_S", "recall_V", "recall_F", "f1_std_folds", "f1_mean_folds", "f1_min_folds", "f1_max_folds", "tn", "fp", "fn", "tp", "train_time_s"]
     df = pd.DataFrame(rows)
     return df[[c for c in cols if c in df.columns]]
 
