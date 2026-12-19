@@ -1,0 +1,14 @@
+{
+  "plateforme": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "python": "3.12.16",
+  "versions": {
+    "numpy": "2.3.5",
+    "scipy": "1.17.0",
+    "pandas": "2.2.3",
+    "scikit-learn": "1.8.0",
+    "xgboost": "3.4.1",
+    "wfdb": "6.3.0",
+    "PyWavelets": "1.10.0"
+  },
+  "signature_ds1": "3348d68e40177e9913ed15c6d0b5f7ce79fa7bd0bdf682e06416ecc43da99571"
+}

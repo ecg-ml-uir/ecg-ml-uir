@@ -102,7 +102,7 @@ def load_or_build(split, data_dir="data/mitdb", lead="MLII", preprocessing=None,
         if path.exists():
             if verbose:
                 print(f"  {split} : cache {path.name}")
-            return pd.read_csv(path, dtype={"record": str})
+            return pd.read_csv(path, dtype={"record": str}, float_precision="round_trip")
         if is_default and step6.exists():
             df = pd.read_csv(step6, dtype={"record": str})
             if len(feature_columns(df)) == 37:
@@ -117,14 +117,14 @@ def load_or_build(split, data_dir="data/mitdb", lead="MLII", preprocessing=None,
         df.to_csv(path, index=False)
         (cache_dir / f"{key}.json").write_text(json.dumps({"lead": lead, "preprocessing": prep,
                                                            "segmentation": seg}, indent=2))
-    return df
+    return pd.read_csv(path, dtype={"record": str}, float_precision="round_trip") if use_cache else df
 
 
-def run_configuration(name, models=("xgb",), lead="MLII", preprocessing=None, segmentation=None,
+def run_configuration(name, models=("logreg",), lead="MLII", preprocessing=None, segmentation=None,
                       families="all", balance="weights", cv_folds=5, data_dir="data/mitdb",
                       cache_dir="outputs/cache", use_cache=True, n_jobs=-1, min_recall=None, verbose=True,
-                      reducer=None):
-    """Une expérience complète : datasets -> (validation croisée sur DS1) -> test DS1 -> DS2.
+                      reducer=None, test_ds2=False):
+    """Une expérience : validation croisée DS1, puis test DS2 uniquement sur autorisation explicite.
 
     reducer : réduction de dimension du prototype 2 (src/reduction.make_reducer), ou None.
 
@@ -138,7 +138,6 @@ def run_configuration(name, models=("xgb",), lead="MLII", preprocessing=None, se
     if verbose:
         print(f"[{name}]", flush=True)
     ds1 = load_or_build("DS1", data_dir, lead, preprocessing, segmentation, cache_dir, use_cache, n_jobs, verbose)
-    ds2 = load_or_build("DS2", data_dir, lead, preprocessing, segmentation, cache_dir, use_cache, n_jobs, verbose)
     features = select_features(feature_columns(ds1), families)
     rows = []
     oof = {}
@@ -146,6 +145,24 @@ def run_configuration(name, models=("xgb",), lead="MLII", preprocessing=None, se
         cv, oof = cross_validate_ds1(ds1, features, list(models), balance, cv_folds, verbose=False, reducer=reducer)
         cv.insert(0, "protocole", "CV DS1")
         rows.append(cv)
+    if not test_ds2:
+        if not rows:
+            raise ValueError("Choisir une CV ou autoriser explicitement le test final.")
+        if min_recall is not None and oof:
+            extra=[]
+            y=ds1["label"].to_numpy()
+            for m in models:
+                if not np.isfinite(oof[m]).all():continue
+                thr, _, _=best_threshold(y,oof[m],min_recall=min_recall)
+                met=compute_metrics(y,(oof[m]>=thr).astype(int),oof[m],ds1["aami"].to_numpy())
+                met.update(model=m,protocole=f"CV DS1, seuil ajusté OOF (exploratoire, {thr:.3f})")
+                extra.append(met)
+            if extra:rows.append(pd.DataFrame(extra))
+        res = pd.concat(rows, ignore_index=True)
+        res.insert(0, "experience", name)
+        res.insert(1, "n_features", len(features))
+        return res
+    ds2 = load_or_build("DS2", data_dir, lead, preprocessing, segmentation, cache_dir, use_cache, n_jobs, verbose)
     test, preds, scores, _ = evaluate_on_ds2(ds1, ds2, features, list(models), balance, verbose=False, reducer=reducer)
     test.insert(0, "protocole", "test DS2")
     rows.append(test)

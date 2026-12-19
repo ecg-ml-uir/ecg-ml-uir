@@ -1,0 +1,3 @@
+# Documents et graphiques : conserver les octets exacts.
+*.pdf binary
+*.png binary

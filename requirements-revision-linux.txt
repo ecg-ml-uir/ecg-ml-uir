@@ -1,0 +1,13 @@
+# Versions des dépendances directes utilisées pour les résultats Linux (Python 3.12).
+# L’environnement Windows ou les bibliothèques natives peuvent encore modifier certains scores.
+wfdb==6.3.0
+numpy==2.3.5
+scipy==1.17.0
+pandas==2.2.3
+matplotlib==3.10.8
+scikit-learn==1.8.0
+imbalanced-learn==0.14.2
+PyWavelets==1.10.0
+xgboost==3.4.1
+pytest==9.2.0
+reportlab==4.4.10
