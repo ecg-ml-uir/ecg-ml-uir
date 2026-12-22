@@ -44,7 +44,20 @@ Avec les pics annotés : CV DS1 0.563 → 0.690, DS2 strict 0.685 → 0.726, AUC
 
 **Lecture.** Les variables cliniques améliorent nettement la précision : moins de fausses alertes, et le QRS comparé au gabarit du patient isole très bien les V. Le choix a été fait sur DS1 : les deux critères (F1 hors pli et F1 moyen des plis) sont meilleurs avec 44 variables, avant toute ouverture de DS2. Elles **ne règlent pas** les battements S : leur onde P est souvent petite et noyée dans l'onde T précédente sur MLII. La classe F (fusion) baisse un peu, mais elle ne compte que 388 battements dans DS2.
 
-**Décision.** `all37` reste le défaut, pour ne pas changer les résultats déjà validés (dont INCART). `clin44` est la meilleure configuration mesurée. L'équipe doit relancer INCART avec `clin44` avant de l'adopter comme modèle final (`python download_data.py`, puis la commande `--external-dir`).
+### Confirmation sur INCART (base externe, modèle figé appris sur DS1)
+
+| INCART, de bout en bout (75 ECG, 32 patients) | 37 variables | 44 variables |
+|---|---|---|
+| F1 | 0.801 | **0.854** |
+| Précision | 0.710 | **0.790** |
+| Rappel | 0.917 | **0.930** |
+| Fausses alertes | 8 310 | **5 497** |
+| Rappel S / V / F | 0.865 / 0.926 / 0.626 | 0.856 / **0.940** / 0.630 |
+| IC 95 % du F1 (bootstrap par patient) | [0.689 ; 0.883] | **[0.759 ; 0.920]** |
+
+Résultats : `outputs/clinique/incart/`.
+
+**Décision.** `clin44` devient le **modèle final** et le réglage par défaut de `main.py`. Le choix a été fait sur DS1, avant d'ouvrir DS2 et INCART. INCART le confirme, sans avoir servi à le faire. `--feature-set all37` redonne les 37 variables. Avec `--lead both`, le défaut reste `all37`, car les variables cliniques sont définies pour une seule dérivation.
 
 ## 2. Verdict par ECG (`src/record_verdict.py`)
 
@@ -66,6 +79,8 @@ Pour un ECG entier, on compte les battements jugés anormaux **par heure** d'enr
 
 Avec 37 variables (seuil 35/h), DS2 donne une sensibilité de 13/14 mais une spécificité de 4/8 : deux fausses alertes de plus.
 
+**INCART** (seuil 55/h inchangé, `python record_verdict_external.py`) : **68 ECG sur 75** bien jugés, sensibilité 58/61 (0.95), spécificité 10/14 (0.71). Avec 37 variables : 60/61 et 4/14.
+
 ![Verdict par ECG](../outputs/clinique/verdict_par_ecg.png)
 
 **Erreurs sur DS2 :**
@@ -79,7 +94,9 @@ Ces quatre erreurs viennent de la classe S, déjà le point faible battement par
 **Usage :**
 
 ```bash
-python main.py --peaks nk_neurokit --model xgb --feature-set clin44 --cv 0 --save-model outputs/models/xgb_ds1_clin44.joblib
+python main.py --peaks nk_neurokit --model xgb --cv 0 --save-model outputs/models/xgb_ds1_clin44.joblib   # clin44 par défaut
+python main.py --model-file outputs/models/xgb_ds1_clin44.joblib --external-dir data/incartdb --output-dir outputs/clinique/incart --jobs 4
+python record_verdict_external.py --results outputs/clinique/incart --feature-set clin44
 python main.py --model-file outputs/models/xgb_ds1_clin44.joblib --predict-record data/mitdb/232
 # -> outputs/predictions.csv (par battement) + outputs/verdict.json (ECG entier)
 streamlit run app.py   # le verdict s'affiche en haut de la page

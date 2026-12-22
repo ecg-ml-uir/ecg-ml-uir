@@ -15,7 +15,8 @@ Exemples (depuis la racine du projet, environnement .venv activé) :
     python main.py --peaks nk_neurokit --labels kmeans   # points 5-6 : labels issus du clustering
     python main.py --model vote stacking             # ensembling (point 5)
     python main.py --feature-set lit15               # jeu de 15 variables tiré de la littérature
-    python main.py --feature-set clin44              # 37 variables + onde P, intervalle PR, gabarits
+    python main.py --feature-set all37               # les 37 variables seules (sans onde P ni PR)
+    (par défaut : clin44 = 37 variables + onde P, intervalle PR, gabarits du patient, le modèle final)
     python main.py --help                            # toutes les options
 
 Protocole : validation croisée par patient sur DS1 par défaut.
@@ -85,9 +86,10 @@ def build_parser():
                    help="labels d'apprentissage : experts, ou pseudo-labels issus du clustering")
     g.add_argument("--k-clusters", type=int, default=2, help="nombre de groupes pour kmeans / cah")
     g.add_argument("--dominant-share", type=float, default=.15, help="part minimale du groupe local pour le considérer normal")
-    g.add_argument("--feature-set", choices=["all37", "lit15", "clin44"], default="all37",
-                   help="all37 : les 37 variables ; lit15 : 15 variables tirées de la littérature ; "
-                        "clin44 : les 37 + 7 variables cliniques (onde P, intervalle PR, gabarits)")
+    g.add_argument("--feature-set", choices=["all37", "lit15", "clin44"], default=None,
+                   help="clin44 (défaut, modèle final) : les 37 + 7 variables cliniques (onde P, intervalle PR, "
+                        "gabarits du patient) ; all37 : les 37 variables ; lit15 : 15 variables de la littérature. "
+                        "Avec --lead both, le défaut est all37.")
 
     g = p.add_argument_group("Modèles et évaluation (étape 7)")
     g.add_argument("--model", nargs="+", default=["logreg"], choices=MODEL_NAMES + ENSEMBLES + ["all"],
@@ -132,8 +134,16 @@ def auto_name(args):
     return "_".join(parts)
 
 
+def default_feature_set(args):
+    """Modèle final : clin44 (choisi sur DS1, confirmé sur INCART) ; all37 pour deux dérivations."""
+    if args.feature_set is not None:
+        return args.feature_set
+    return "all37" if args.lead == "both" else "clin44"
+
+
 def main(argv=None):
     args = build_parser().parse_args(argv)
+    args.feature_set = default_feature_set(args)
     if args.predict_record or args.external_dir:
         if args.model_file is None or (args.predict_record and args.external_dir):
             raise SystemExit("Fournir --model-file et exactement une action : --predict-record ou --external-dir.")

@@ -58,3 +58,11 @@ def test_main_parser_options():
     from main import build_parser
     a = build_parser().parse_args(["--feature-set", "clin44", "--alert-per-hour", "100"])
     assert a.feature_set == "clin44" and a.alert_per_hour == 100
+
+
+def test_default_feature_set_is_clin44():
+    from main import build_parser, default_feature_set
+    p = build_parser()
+    assert default_feature_set(p.parse_args([])) == "clin44"
+    assert default_feature_set(p.parse_args(["--lead", "both"])) == "all37"
+    assert default_feature_set(p.parse_args(["--feature-set", "all37"])) == "all37"
