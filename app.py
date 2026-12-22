@@ -6,17 +6,19 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 import altair as alt
-from src.inference import load_artifact, predict_signal
+from src.inference import load_artifact, predict_signal, signal_verdict
 
 st.set_page_config(page_title="ECG ML | UIR", page_icon="♥", layout="wide")
 st.title("ECG ML")
 st.caption("Projet intégré de Machine Learning · UIR | Analyse de battements hors ligne")
 st.info("Démonstrateur de recherche : ce modèle n'est pas un dispositif médical et ses prédictions ne sont pas des diagnostics.")
 
-path = Path("outputs/models/xgb_ds1.joblib")
+candidates = [Path("outputs/models/xgb_ds1_clin44.joblib"), Path("outputs/models/xgb_ds1.joblib")]
+path = next((p for p in candidates if p.exists()), candidates[-1])
 if not path.exists():
     st.error("Entraînez d'abord le modèle local sur DS1.")
-    st.code("python main.py --peaks nk_neurokit --model xgb --save-model outputs/models/xgb_ds1.joblib")
+    st.code("python main.py --peaks nk_neurokit --model xgb --feature-set clin44 --cv 0 "
+            "--save-model outputs/models/xgb_ds1_clin44.joblib")
     st.stop()
 
 @st.cache_resource
@@ -56,8 +58,16 @@ if result is None or result[:4]!=identity: st.stop()
 pred=result[4].copy()
 normal=int((pred.prediction==0).sum())
 abnormal=int((pred.prediction==1).sum())
-a,b,c=st.columns(3)
+verdict=signal_verdict(artifact,pred,len(x)/fs)
+box={0:st.success,1:st.info,2:st.error}[verdict["level"]]
+box(f"**Verdict de l'ECG : {verdict['verdict']}**  \n"
+    f"{verdict['abnormal_beats']} battements anormaux sur {verdict['beats']} en {verdict['duration_min']} min "
+    f"({verdict['abnormal_per_hour']:.0f} par heure ; seuil d'alerte {verdict['alert_per_hour']:.0f} par heure).")
+if len(x)/fs < 600:
+    st.caption("Enregistrement court (moins de 10 min) : le taux par heure est peu fiable, le verdict est indicatif.")
+a,b,c,d=st.columns(4)
 a.metric("Battements classés",len(pred)); b.metric("Groupe N prédit",normal); c.metric("Groupe S/V/F prédit",abnormal)
+d.metric("Fréquence cardiaque",f"{verdict['heart_rate_bpm']:.0f} bpm" if np.isfinite(verdict['heart_rate_bpm']) else "—")
 if len(x)/fs > 10:
     start=st.slider("Début de la fenêtre (s)",0.,max(0.,len(x)/fs-10),0.,step=.5)
 else:

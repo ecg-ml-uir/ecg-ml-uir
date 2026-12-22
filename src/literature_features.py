@@ -91,9 +91,10 @@ def extract_extra_rr(segmented: SegmentedBeats) -> pd.DataFrame:
 
 
 def extract_literature_features(segmented: SegmentedBeats) -> pd.DataFrame:
-    """Toutes les variables ajoutées par la révision bibliographique."""
+    """Toutes les variables ajoutées par la révision bibliographique et les variables cliniques."""
+    from src.clinical_features import extract_clinical_features
     frames = [extract_extra_rr(segmented), extract_t_wave_features(segmented),
-              extract_dechazal_morphology(segmented)]
+              extract_dechazal_morphology(segmented), extract_clinical_features(segmented)]
     out = pd.concat(frames, axis=1)
     if len(out) != len(segmented.labels):
         raise ValueError("Nombre de battements incohérent.")

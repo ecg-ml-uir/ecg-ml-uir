@@ -15,6 +15,7 @@ Exemples (depuis la racine du projet, environnement .venv activé) :
     python main.py --peaks nk_neurokit --labels kmeans   # points 5-6 : labels issus du clustering
     python main.py --model vote stacking             # ensembling (point 5)
     python main.py --feature-set lit15               # jeu de 15 variables tiré de la littérature
+    python main.py --feature-set clin44              # 37 variables + onde P, intervalle PR, gabarits
     python main.py --help                            # toutes les options
 
 Protocole : validation croisée par patient sur DS1 par défaut.
@@ -84,8 +85,9 @@ def build_parser():
                    help="labels d'apprentissage : experts, ou pseudo-labels issus du clustering")
     g.add_argument("--k-clusters", type=int, default=2, help="nombre de groupes pour kmeans / cah")
     g.add_argument("--dominant-share", type=float, default=.15, help="part minimale du groupe local pour le considérer normal")
-    g.add_argument("--feature-set", choices=["all37", "lit15"], default="all37",
-                   help="all37 : les 37 variables ; lit15 : 15 variables tirées de la littérature")
+    g.add_argument("--feature-set", choices=["all37", "lit15", "clin44"], default="all37",
+                   help="all37 : les 37 variables ; lit15 : 15 variables tirées de la littérature ; "
+                        "clin44 : les 37 + 7 variables cliniques (onde P, intervalle PR, gabarits)")
 
     g = p.add_argument_group("Modèles et évaluation (étape 7)")
     g.add_argument("--model", nargs="+", default=["logreg"], choices=MODEL_NAMES + ENSEMBLES + ["all"],
@@ -104,6 +106,8 @@ def build_parser():
     g.add_argument("--save-model", type=Path, help="enregistrer un modèle entraîné uniquement sur DS1")
     g.add_argument("--model-file", type=Path, help="modèle Joblib LOCAL de confiance, déjà entraîné")
     g.add_argument("--predict-record", type=Path, help="enregistrement WFDB sans extension, sans .atr requis")
+    g.add_argument("--alert-per-hour", type=float, default=None,
+                   help="seuil du verdict par ECG (battements anormaux par heure) ; défaut : choisi sur DS1")
     g.add_argument("--external-dir", type=Path, help="base externe WFDB avec RECORDS ; aucun réentraînement")
     return p
 
@@ -136,17 +140,24 @@ def main(argv=None):
         from src.inference import load_artifact, predict_record, external_evaluation
         artifact = load_artifact(args.model_file)
         if args.predict_record:
-            res = predict_record(artifact, args.predict_record)
+            import json as _json
+            res, verdict = predict_record(artifact, args.predict_record, with_verdict=True,
+                                          alert_per_hour=args.alert_per_hour)
             args.output_dir.mkdir(parents=True, exist_ok=True)
             res.to_csv(args.output_dir / "predictions.csv", index=False)
+            (args.output_dir / "verdict.json").write_text(_json.dumps(verdict, indent=2, ensure_ascii=False))
+            print(f"\nECG {args.predict_record.name} : {verdict['duration_min']} min, {verdict['beats']} battements, "
+                  f"{verdict['abnormal_beats']} anormaux ({verdict['abnormal_per_hour']:.0f}/h, "
+                  f"seuil {verdict['alert_per_hour']:.0f}/h)")
+            print("VERDICT :", verdict["verdict"], "\n(alerte de dépistage, pas un diagnostic)\n")
         else:
             res = external_evaluation(artifact, args.external_dir, args.output_dir, jobs=args.jobs)
         print(res.head().to_string(index=False))
         return res
     if args.model_file:
         raise SystemExit("--model-file nécessite --predict-record ou --external-dir.")
-    if args.feature_set == "lit15" and args.lead == "both":
-        raise SystemExit("lit15 est défini pour une seule dérivation, utilisez MLII ou second.")
+    if args.feature_set in ("lit15", "clin44") and args.lead == "both":
+        raise SystemExit(f"{args.feature_set} est défini pour une seule dérivation, utilisez MLII ou second.")
     if args.min_recall is not None and not 0 < args.min_recall <= 1:
         raise SystemExit("--min-recall doit être dans ]0,1].")
     if args.min_recall is not None and args.cv < 2:
