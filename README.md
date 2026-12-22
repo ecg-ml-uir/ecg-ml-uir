@@ -8,16 +8,16 @@ Projet intégré de Machine Learning, 4e année Big Data & IA, UIR (2026-2027).
 
 ## Étape 15 : variables cliniques et verdict par ECG (22 décembre 2026)
 
-- **Onde P, intervalle PR, gabarits du patient** (`--feature-set clin44` = 37 + 7 variables cliniques) : choisi sur DS1 (F1 hors pli 0,650 → 0,697), puis DS2 strict de bout en bout F1 0,617 → **0,697**, précision 0,549 → 0,700. Les battements S restent le point faible.
-- **Verdict par ECG** : `--predict-record` écrit aussi `verdict.json` (« aucun battement anormal », « battements isolés », « anomalies fréquentes : à faire relire »), et la démo Streamlit l'affiche. Le seuil d'alerte (55 battements anormaux par heure) est choisi sur DS1. Sur DS2, 18 ECG sur 22 sont bien classés : sensibilité 12/14, spécificité 6/8.
+- **Modèle final : 37 variables + onde P, intervalle PR, gabarits du patient** (`clin44`, désormais le défaut de `main.py`). Il a été choisi sur DS1 (F1 hors pli 0,650 → 0,697). DS2 strict de bout en bout : F1 0,617 → **0,697**. **INCART** de bout en bout : F1 0,801 → **0,854**, précision 0,710 → 0,790, IC 95 % [0,759 ; 0,920]. Les battements S restent le point faible.
+- **Verdict par ECG** : `--predict-record` écrit aussi `verdict.json` (« aucun battement anormal », « battements isolés », « anomalies fréquentes : à faire relire »), et la démo Streamlit l'affiche. Le seuil d'alerte (55 battements anormaux par heure) est choisi sur DS1. Sur DS2, 18 ECG sur 22 sont bien classés : sensibilité 12/14, spécificité 6/8. Sur INCART, 68 ECG sur 75 : sensibilité 58/61, spécificité 10/14.
 - Détails, erreurs et limites : **[docs/CLINIQUE_VERDICT.md](docs/CLINIQUE_VERDICT.md)**. Rapport et présentation réunis : `docs/Rapport_Final_ECG.pdf`, `docs/Presentation_Finale_ECG.pdf`.
-- INCART n'a pas encore été relancée avec `clin44` (PhysioNet inaccessible depuis l'environnement de travail) : `python download_data.py`, puis la commande `--external-dir` avec le modèle `xgb_ds1_clin44.joblib`.
 
 ```bash
 python main.py --peaks nk_neurokit --model xgb --feature-set clin44 --cv 5 --final-test --save-model outputs/models/xgb_ds1_clin44.joblib --output-dir outputs/clinique --name detecte_clin44
 python main.py --model-file outputs/models/xgb_ds1_clin44.joblib --predict-record data/mitdb/232
 python main.py --model-file outputs/models/xgb_ds1_clin44.joblib --external-dir data/incartdb --output-dir outputs/clinique/incart
 python record_verdict_study.py --feature-set clin44 --output-dir outputs/verdict_clin44
+python record_verdict_external.py --results outputs/clinique/incart --feature-set clin44
 ```
 
 ## Finalisation (22 décembre 2026)
@@ -127,6 +127,7 @@ de Chazal 2004, Llamedo & Martínez 2011, Mar et al. 2011, Doquire et al. 2011, 
 Lin & Yang 2014) montre que les articles gardent en général 6 à 15 variables, surtout rythme et forme du QRS.
 Un jeu de 15 variables construit d'après ces articles (`--feature-set lit15`) fait mieux que les 37 avec la
 régression logistique, mais pas avec XGBoost, qui reste le modèle de décision : les 37 sont conservées.
+À l'étape 15, 7 variables cliniques (onde P, intervalle PR, gabarits du patient) s'ajoutent aux 37 : c'est le modèle final (`clin44`, 44 variables), choisi sur DS1 et confirmé sur INCART.
 
 ## Choix principaux
 - **Dérivation MLII** : seule dérivation présente dans tous les enregistrements.

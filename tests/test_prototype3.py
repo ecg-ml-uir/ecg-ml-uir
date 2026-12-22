@@ -66,7 +66,7 @@ def test_main_parser_has_prototype3_options():
     a = build_parser().parse_args(["--peaks", "nk_neurokit", "--labels", "dbscan", "--model", "vote"])
     assert (a.peaks, a.labels, a.model) == ("nk_neurokit", "dbscan", ["vote"])
     d = build_parser().parse_args([])
-    assert (d.peaks, d.labels, d.feature_set) == ("annotated", "expert", "all37")
+    assert (d.peaks, d.labels, d.feature_set) == ("annotated", "expert", None)
 
 
 def test_feature_sets():

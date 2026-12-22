@@ -1,0 +1,2 @@
+feature_set,threshold,records,abnormal_records,tp,fn,tn,fp,sensitivity,specificity,accuracy
+clin44,55.0,75,61,58,3,10,4,0.9508196721311475,0.7142857142857143,0.9066666666666666
