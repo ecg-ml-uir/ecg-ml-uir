@@ -6,6 +6,25 @@ Projet intégré de Machine Learning, 4e année Big Data & IA, UIR (2026-2027).
 
 **Groupe :** Mohammed El Ghali Cherkaoui Meknassi, Nada Ezzouine, Amine Fellah, Anas Chentouf
 
+## Finalisation (22 décembre 2026)
+
+**INCART a été évaluée sur les 75 enregistrements (32 patients)**, sans réentraînement sur la base externe. XGBoost, 37 variables, pics NeuroKit2, labels experts et apprentissage DS1 : F1 événementiel 0,801, précision 0,710, rappel 0,917 ; IC 95 % par bootstrap patient du F1 : [0,689 ; 0,883]. DS2 strict : F1 0,617 de bout en bout (0,632 sur les battements appariés).
+
+La version actuelle corrige le pipeline commun, ajoute l'inférence sans fichier .atr, une étude DS1 de sensibilité des pseudo-labels, une évaluation événementielle et une démo Streamlit. Lisez **[FINALISATION.md](docs/FINALISATION.md)** pour les protocoles et les limites. Les PDF historiques des prototypes décrivent les calculs précédents ; les compléments de finalisation actualisent leurs conclusions.
+
+```bash
+python -m pip install -r requirements-finalisation.txt
+python download_data.py
+python -m pytest tests -q
+python main.py --peaks nk_neurokit --model xgb --cv 5 --final-test --jobs 5 --save-model outputs/models/xgb_ds1.joblib --output-dir outputs/finalisation --name xgb_detectes
+python main.py --model-file outputs/models/xgb_ds1.joblib --external-dir data/incartdb --output-dir outputs/finalisation/incart --jobs 5
+python main.py --model-file outputs/models/xgb_ds1.joblib --predict-record data/mitdb/100
+python pseudo_sensitivity.py --jobs 2
+streamlit run app.py
+```
+
+Les fichiers .hea/.dat suffisent à la prédiction ; les annotations ne sont nécessaires qu'à l'apprentissage expert ou à l'évaluation. Le fichier de modèle Joblib reste local, et doit provenir d'une source de confiance. Le démonstrateur traite des signaux hors ligne, à des fins de recherche, sans usage diagnostique.
+
 ## Objectif
 Classer chaque battement cardiaque en **normal** ou **anormal** (S, V, F) à partir de la base MIT-BIH
 Arrhythmia, chez des patients jamais vus, avec **un seul pipeline réglable** qui réunit les trois prototypes :
@@ -98,12 +117,14 @@ régression logistique, mais pas avec XGBoost, qui reste le modèle de décision
 ## Choix principaux
 - **Dérivation MLII** : seule dérivation présente dans tous les enregistrements.
 - **Découpage inter-patient DS1 / DS2** (de Chazal et al., 2004), plus un **test strict** sans l'enregistrement 202 (même patient que 201).
-- **Toutes les décisions sont prises sur DS1** (validation croisée par patient) ; DS2 ne sert qu'au test final.
+- **Les choix se font sur DS1** ; DS2 a déjà été consultée dans les versions précédentes, INCART est évaluée par un modèle figé.
 - **Pondération des classes** pour le déséquilibre (≈ 10 % de battements anormaux).
 - **Prototype 3** : les annotations ne servent qu'à évaluer (appariement ±150 ms) ; le clustering ne voit aucun label.
 
 ## Documents
-- `docs/Rapport_Projet_ECG.pdf` et `docs/Presentation_Projet_ECG.pdf` : rapport et présentation du projet complet
+- `docs/Rapport_Projet_ECG.pdf` et `docs/Presentation_Projet_ECG.pdf` : rapport et présentation historiques
+- [Rapport de finalisation (PDF)](docs/Rapport_Finalisation_ECG.pdf) et [présentation de finalisation (PDF)](docs/Presentation_Finalisation_ECG.pdf) : compléments avec résultats INCART et limites.
+- `python generate_finalisation_docs.py --assemble` : régénère les compléments et assemble les PDF complets localement.
 - `docs/REVISION_P1_P2.md`, `docs/AUDIT_FEATURES.md`, `docs/FICHES_SCIENTIFIQUES.md`, `docs/QUESTIONS_ORAL.md`
 - `docs/FEATURES_LITTERATURE.md` : nombre de variables et littérature
 - `prototype1/docs/`, `prototype2/docs/` : rapports et présentations de chaque prototype

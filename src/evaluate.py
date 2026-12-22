@@ -191,7 +191,7 @@ def best_threshold(y_true, scores, min_recall=None):
     Renvoie (seuil, F1, recall) obtenus sur DS1.
     """
     y_true, scores = np.asarray(y_true), np.asarray(scores)
-    thresholds = np.unique(np.quantile(scores, np.linspace(0.01, 0.99, 197)))
+    thresholds = np.unique(np.quantile(scores, np.linspace(0., 1., 201)))
     best = None
     for t in thresholds:
         pred = (scores >= t).astype(int)

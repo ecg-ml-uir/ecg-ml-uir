@@ -10,3 +10,8 @@ xgboost
 ipykernel
 pytest
 neurokit2
+
+streamlit
+altair
+joblib
+requests

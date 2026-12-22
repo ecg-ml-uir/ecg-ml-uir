@@ -31,7 +31,7 @@ import pandas as pd
 from src.models import MODEL_NAMES
 from src.rpeak import NEUROKIT_METHODS
 from src.unified import ENSEMBLES
-from src.pipeline import FAMILIES, run_configuration
+from src.pipeline import FAMILIES
 from src.reduction import REDUCTION_METHODS, make_reducer
 
 
@@ -83,6 +83,7 @@ def build_parser():
     g.add_argument("--labels", choices=["expert", "kmeans", "cah", "dbscan"], default="expert",
                    help="labels d'apprentissage : experts, ou pseudo-labels issus du clustering")
     g.add_argument("--k-clusters", type=int, default=2, help="nombre de groupes pour kmeans / cah")
+    g.add_argument("--dominant-share", type=float, default=.15, help="part minimale du groupe local pour le considérer normal")
     g.add_argument("--feature-set", choices=["all37", "lit15"], default="all37",
                    help="all37 : les 37 variables ; lit15 : 15 variables tirées de la littérature")
 
@@ -100,6 +101,10 @@ def build_parser():
     g.add_argument("--jobs", type=int, default=-1, help="cœurs utilisés pour construire les datasets (-1 = tous)")
     g.add_argument("--no-cache", action="store_true", help="tout recalculer sans utiliser outputs/cache")
     g.add_argument("--name", default=None, help="nom de l'expérience (sinon généré à partir des options)")
+    g.add_argument("--save-model", type=Path, help="enregistrer un modèle entraîné uniquement sur DS1")
+    g.add_argument("--model-file", type=Path, help="modèle Joblib LOCAL de confiance, déjà entraîné")
+    g.add_argument("--predict-record", type=Path, help="enregistrement WFDB sans extension, sans .atr requis")
+    g.add_argument("--external-dir", type=Path, help="base externe WFDB avec RECORDS ; aucun réentraînement")
     return p
 
 
@@ -125,39 +130,49 @@ def auto_name(args):
 
 def main(argv=None):
     args = build_parser().parse_args(argv)
+    if args.predict_record or args.external_dir:
+        if args.model_file is None or (args.predict_record and args.external_dir):
+            raise SystemExit("Fournir --model-file et exactement une action : --predict-record ou --external-dir.")
+        from src.inference import load_artifact, predict_record, external_evaluation
+        artifact = load_artifact(args.model_file)
+        if args.predict_record:
+            res = predict_record(artifact, args.predict_record)
+            args.output_dir.mkdir(parents=True, exist_ok=True)
+            res.to_csv(args.output_dir / "predictions.csv", index=False)
+        else:
+            res = external_evaluation(artifact, args.external_dir, args.output_dir, jobs=args.jobs)
+        print(res.head().to_string(index=False))
+        return res
+    if args.model_file:
+        raise SystemExit("--model-file nécessite --predict-record ou --external-dir.")
+    if args.feature_set == "lit15" and args.lead == "both":
+        raise SystemExit("lit15 est défini pour une seule dérivation, utilisez MLII ou second.")
+    if args.min_recall is not None and not 0 < args.min_recall <= 1:
+        raise SystemExit("--min-recall doit être dans ]0,1].")
     if args.min_recall is not None and args.cv < 2:
         raise SystemExit("--min-recall a besoin de la validation croisée (--cv 5) pour choisir le seuil sur DS1.")
-    models = MODEL_NAMES if "all" in args.model else args.model
+    models = MODEL_NAMES + ENSEMBLES if "all" in args.model else args.model
     reducer = None
     if args.dim_red != "none":
         if args.k is None:
             raise SystemExit("--dim-red a besoin de --k (nombre de composantes ou de features).")
+        if args.k <= 0 or (args.k < 1 and args.dim_red != "pca") or (args.k >= 1 and not args.k.is_integer()):
+            raise SystemExit("--k doit être une dimension entière positive ou une fraction PCA dans ]0,1[.")
         k = args.k if (args.dim_red == "pca" and args.k < 1) else int(args.k)
         reducer = make_reducer(args.dim_red, k)
     preprocessing, segmentation = options_from_args(args)
-    name = args.name or auto_name(args)
+    from hashlib import sha256
+    config_key = sha256(json.dumps({k: str(v) for k,v in vars(args).items() if k not in ("name", "output_dir")},
+                                   sort_keys=True).encode()).hexdigest()[:10]
+    name = args.name or "_".join([auto_name(args), args.peaks, args.labels, args.feature_set, "+".join(models), config_key])
 
     t0 = time.time()
-    unified = (args.peaks != "annotated" or args.labels != "expert" or args.feature_set != "all37"
-               or any(m in ENSEMBLES for m in models))
-    if unified:
-        defaults = build_parser().parse_args([])
-        changed = [o for o in ["lead", "baseline", "filter_method", "norm", "low", "high", "order", "pre", "post",
-                               "search", "rr_local", "no_align", "bbb_abnormal", "features", "balance"]
-                   if getattr(args, o) != getattr(defaults, o)]
-        if changed:
-            raise SystemExit(f"Avec les options du prototype 3, le prétraitement reste celui du prototype 1 "
-                             f"(options non prises en compte : {changed}).")
-        from src.unified import run
-        name = args.name or "_".join([args.peaks, args.labels, args.feature_set]
-                                     + ([f"{args.dim_red}{args.k:g}"] if args.dim_red != "none" else []))
-        res = run(name, models, args.peaks, args.labels, args.feature_set, reducer, args.k_clusters,
-                  args.cv, args.final_test, args.data_dir, args.jobs)
-    else:
-        res = run_configuration(name, models, args.lead, preprocessing, segmentation, args.features,
-                                args.balance, args.cv, args.data_dir, use_cache=not args.no_cache,
-                                n_jobs=args.jobs, min_recall=args.min_recall, reducer=reducer,
-                                test_ds2=args.final_test)
+    from src.unified import run
+    res = run(name, models, args.peaks, args.labels, args.feature_set, reducer, args.k_clusters,
+              args.cv, args.final_test, args.data_dir, args.jobs, lead=args.lead,
+              preprocessing=preprocessing, segmentation=segmentation, families=args.features,
+              balance=args.balance, use_cache=not args.no_cache, min_recall=args.min_recall,
+              dominant_share=args.dominant_share, save_model=args.save_model)
 
     args.output_dir.mkdir(parents=True, exist_ok=True)
     csv_path = args.output_dir / f"{name}.csv"
@@ -168,7 +183,8 @@ def main(argv=None):
     cols = ["protocole", "model", "f1", "recall", "precision", "specificity", "balanced_acc", "roc_auc",
             "recall_S", "recall_V", "recall_F"]
     with pd.option_context("display.width", 200, "display.max_columns", 20):
-        print("\n" + res[cols].round(3).to_string(index=False))
+        if not res.empty:
+            print("\n" + res.reindex(columns=cols).round(3).to_string(index=False))
     print(f"\nRésultats : {csv_path}   ({time.time() - t0:.0f} s)")
     return res
 

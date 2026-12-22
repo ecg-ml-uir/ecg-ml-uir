@@ -141,7 +141,7 @@ def detected_dataset(split, detector):
     if path.exists():
         return pd.read_csv(path, dtype={"record": str})
     path.parent.mkdir(parents=True, exist_ok=True)
-    df = build_detected_dataset({"DS1": DS1, "DS2": DS2}[split], DATA, detector, with_literature=True)
+    df = build_detected_dataset({"DS1": DS1, "DS2": DS2}[split], DATA, detector, with_literature=True, segmentation={"align": False})
     df.to_csv(path, index=False)
     return df
 

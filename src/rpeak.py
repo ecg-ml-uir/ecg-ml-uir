@@ -178,7 +178,7 @@ def match_peaks(detected, reference, fs, tolerance_s=MATCH_TOLERANCE_S):
             mr.append(i)
             md.append(j)
     order = np.argsort(mr)
-    return np.asarray(mr)[order], np.asarray(md)[order]
+    return np.asarray(mr, dtype=int)[order], np.asarray(md, dtype=int)[order]
 
 
 def detection_metrics(detected, reference, fs, tolerance_s=MATCH_TOLERANCE_S):

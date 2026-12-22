@@ -1,0 +1,31 @@
+{
+  "python": "3.12.16",
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "versions": {
+    "wfdb": "6.3.0",
+    "numpy": "2.3.5",
+    "pandas": "2.2.3",
+    "scipy": "1.17.0",
+    "scikit-learn": "1.8.0",
+    "xgboost": "3.5.0",
+    "PyWavelets": "1.10.0",
+    "neurokit2": "0.3.0",
+    "imbalanced-learn": "0.14.2"
+  },
+  "training_dataset": "MIT-BIH Arrhythmia Database 1.0.0 DS1",
+  "external_dataset": "St Petersburg INCART 12-lead Arrhythmia Database 1.0.0 (75 records)",
+  "external_source": "https://physionet.org/content/incartdb/1.0.0/",
+  "training_source": "https://physionet.org/content/mitdb/1.0.0/",
+  "configuration_frozen_before_external": {
+    "model": "xgb",
+    "feature_set": "all37",
+    "lead": "MLII/II",
+    "peaks": "nk_neurokit",
+    "labels": "expert",
+    "threshold": "model default",
+    "dim_red": "none",
+    "balance": "weights"
+  },
+  "model_sha256": "ef77da22c7774d0c899a7843c27112eef66b0b0c2ff08cde14c41087850807eb",
+  "model_file_committed": false
+}

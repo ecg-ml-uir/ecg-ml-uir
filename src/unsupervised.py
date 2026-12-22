@@ -39,46 +39,22 @@ def build_detected_record(record, data_dir="data/mitdb", detector="pan_tompkins"
     symbol, aami (N/S/V/F/Q, ou X si fausse détection), label (0/1 expert, -1 si inconnu),
     puis les 37 features du prototype 1 (et celles de la littérature si demandé).
     """
-    from src.data_loader import BEAT_SYMBOLS, aami_class, binary_label
-    from src.features import extract_all_features
-    from src.pipeline import full_options
-    from src.preprocessing import prepare_record
-    from src.rpeak import detect_r_peaks, match_peaks
-
-    prep, seg = full_options(preprocessing, segmentation)
-    with contextlib.redirect_stdout(io.StringIO()):
-        rec, processed = prepare_record(data_dir, str(record), lead, **prep)
-    fs = rec["fs"]
-    filtered = processed.filtered if processed.filtered.ndim == 1 else processed.filtered[:, 0]
-    peaks = detect_r_peaks(filtered, fs, detector)                      # SANS annotations
-
-    # appariement aux annotations : uniquement pour l'évaluation
-    is_beat = np.isin(rec["ann_symbols"], list(BEAT_SYMBOLS))
-    ann_samples = rec["ann_samples"][is_beat]
-    ann_symbols = rec["ann_symbols"][is_beat]
-    mr, md = match_peaks(peaks, ann_samples, fs)
-    symbol = np.full(len(peaks), UNMATCHED, dtype=object)
-    ann_pos = np.full(len(peaks), -1, dtype=int)
-    symbol[md] = ann_symbols[mr]
-    ann_pos[md] = ann_samples[mr]
-
-    rr = compute_rr_intervals(peaks, fs, seg["local_window"])           # chronologie détectée
-    windows, valid, time = extract_windows(processed.normalized, peaks, fs, seg["pre"], seg["post"])
-    windows_mv, _, _ = extract_windows(processed.filtered, peaks, fs, seg["pre"], seg["post"])
-    keep = valid
-    aami = np.asarray([aami_class(s) if s != UNMATCHED else UNMATCHED for s in symbol[keep]], dtype=object)
-    labels = np.asarray([(-1 if (s == UNMATCHED or binary_label(s) is None) else binary_label(s))
-                         for s in symbol[keep]], dtype=int)
-    segmented = SegmentedBeats(windows, windows_mv, peaks[keep], peaks[keep], symbol[keep].astype(str),
-                               aami.astype(str), np.zeros(keep.sum(), dtype=int),
-                               {k: v[keep] for k, v in rr.items()}, time, len(peaks), 0, int((~keep).sum()))
-    feats = extract_all_features(segmented)
-    if with_literature:
-        from src.literature_features import extract_literature_features
-        feats = pd.concat([feats, extract_literature_features(segmented)], axis=1)
-    meta = pd.DataFrame({"record": str(record), "sample": peaks[keep], "ann_sample": ann_pos[keep],
-                         "symbol": symbol[keep].astype(str), "aami": aami.astype(str), "label": labels})
-    return pd.concat([meta, feats.reset_index(drop=True)], axis=1)
+    from src.data_loader import load_record, lead_indices
+    from src.signal_features import detected_features, annotate_detected
+    rec = load_record(data_dir, str(record))
+    idx = lead_indices(rec["sig_names"], lead)
+    if idx is None:
+        raise ValueError(f"{record}: MLII absente")
+    signal = rec["signals"][:, idx]
+    if len(idx) == 1:
+        signal = signal[:, 0]
+    df, _ = detected_features(signal, rec["fs"], detector, preprocessing, segmentation, with_literature)
+    if df.empty:
+        raise ValueError(f"{record}: aucun battement exploitable")
+    df = annotate_detected(df, rec["ann_samples"], rec["ann_symbols"], rec["fs"],
+                           (segmentation or {}).get("bbb_abnormal", False))
+    df.insert(0, "record", str(record))
+    return df
 
 
 def build_detected_dataset(records, data_dir="data/mitdb", detector="pan_tompkins", n_jobs=-1, **kwargs):
@@ -143,16 +119,16 @@ class ClusterModel:
             self.labels_ = self._nearest_center(Z)
             return self
         if self.method == "dbscan":
-            self.pca_ = PCA(n_components=min(10, Z.shape[1]), random_state=self.seed).fit(Z[idx])
+            self.pca_ = PCA(n_components=min(10, Z.shape[1], len(idx)), random_state=self.seed).fit(Z[idx])
             P = self.pca_.transform(Z[idx])
             if self.eps is None:
                 # rayon : 90e centile de la distance au min_samples-ième voisin (règle fixée d'avance)
-                d, _ = NearestNeighbors(n_neighbors=self.min_samples).fit(P).kneighbors(P)
+                d, _ = NearestNeighbors(n_neighbors=min(self.min_samples, len(P))).fit(P).kneighbors(P)
                 self.eps = float(np.percentile(d[:, -1], 90))
             db = DBSCAN(eps=self.eps, min_samples=self.min_samples).fit(P)
             core = db.core_sample_indices_
             self.core_points_, self.core_labels_ = P[core], db.labels_[core]
-            self.nn_ = NearestNeighbors(n_neighbors=1).fit(self.core_points_)
+            self.nn_ = (NearestNeighbors(n_neighbors=1).fit(self.core_points_) if len(core) else None)
             self.labels_ = self.predict(X)
             return self
         raise ValueError(f"Méthode de clustering inconnue : {self.method}")
@@ -171,6 +147,8 @@ class ClusterModel:
                 out[s:s + 20000] = self._nearest_center(Z[s:s + 20000])
             return out
         P = self.pca_.transform(Z)
+        if self.nn_ is None:
+            return np.full(len(P), -1, dtype=int)
         d, j = self.nn_.kneighbors(P)
         lab = self.core_labels_[j[:, 0]]
         lab[d[:, 0] > self.eps] = -1

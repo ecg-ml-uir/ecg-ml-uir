@@ -87,11 +87,12 @@ def load_header(data_dir, record):
     return {"fs": float(h.fs), "sig_names": list(h.sig_name), "n_samples": h.sig_len}
 
 
-def load_record(data_dir, record):
-    """Signal complet (en mV) + annotations."""
+def load_record(data_dir, record, annotations=True):
+    """Signal en mV, annotations facultatives (inférence sans fichier .atr)."""
     path = str(Path(data_dir) / record)
     rec = wfdb.rdrecord(path)
-    samples, symbols = load_annotations(data_dir, record)
+    samples, symbols = (load_annotations(data_dir, record) if annotations else
+                        (np.array([], dtype=int), np.array([], dtype=str)))
     return {"record": record, "fs": float(rec.fs), "signals": rec.p_signal,
             "sig_names": list(rec.sig_name), "ann_samples": samples, "ann_symbols": symbols}
 

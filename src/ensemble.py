@@ -17,11 +17,12 @@ BASE_MODELS = ["logreg", "rf", "xgb"]
 
 
 class SoftVote(BaseEstimator, ClassifierMixin):
-    def __init__(self, models=tuple(BASE_MODELS), seed=42):
+    def __init__(self, models=tuple(BASE_MODELS), seed=42, balance="weights", reducer=None):
         self.models, self.seed = models, seed
+        self.balance, self.reducer = balance, reducer
 
     def fit(self, X, y):
-        self.pipes_ = [build_pipeline(m, "weights", y, self.seed).fit(X, y) for m in self.models]
+        self.pipes_ = [build_pipeline(m, self.balance, y, self.seed, clone(self.reducer) if self.reducer is not None else None).fit(X, y) for m in self.models]
         self.classes_ = np.array([0, 1])
         return self
 
@@ -34,18 +35,24 @@ class SoftVote(BaseEstimator, ClassifierMixin):
 
 
 class GroupStacking(BaseEstimator, ClassifierMixin):
-    def __init__(self, groups=None, models=tuple(BASE_MODELS), n_splits=4, seed=42):
+    def __init__(self, groups=None, models=tuple(BASE_MODELS), n_splits=4, seed=42, balance="weights", reducer=None):
         self.groups, self.models, self.n_splits, self.seed = groups, models, n_splits, seed
+        self.balance, self.reducer = balance, reducer
 
     def fit(self, X, y):
         X, y = np.asarray(X), np.asarray(y)
-        groups = np.asarray(self.groups) if self.groups is not None else np.arange(len(y)) % self.n_splits
+        if self.groups is None:
+            raise ValueError("Le stacking nécessite les identifiants patients.")
+        groups = np.asarray(self.groups)
+        n_splits = min(self.n_splits, len(np.unique(groups)))
+        if n_splits < 2:
+            raise ValueError("Au moins deux patients requis pour le stacking.")
         meta = np.zeros((len(y), len(self.models)))
-        for tr, va in GroupKFold(self.n_splits).split(X, y, groups):
+        for tr, va in GroupKFold(n_splits).split(X, y, groups):
             for j, m in enumerate(self.models):
-                meta[va, j] = build_pipeline(m, "weights", y[tr], self.seed).fit(X[tr], y[tr]).predict_proba(X[va])[:, 1]
+                meta[va, j] = build_pipeline(m, self.balance, y[tr], self.seed, clone(self.reducer) if self.reducer is not None else None).fit(X[tr], y[tr]).predict_proba(X[va])[:, 1]
         self.final_ = LogisticRegression(class_weight="balanced", max_iter=2000).fit(meta, y)
-        self.pipes_ = [build_pipeline(m, "weights", y, self.seed).fit(X, y) for m in self.models]
+        self.pipes_ = [build_pipeline(m, self.balance, y, self.seed, clone(self.reducer) if self.reducer is not None else None).fit(X, y) for m in self.models]
         self.classes_ = np.array([0, 1])
         return self
 
@@ -59,11 +66,11 @@ class GroupStacking(BaseEstimator, ClassifierMixin):
         return self.final_.predict(self._meta(X))
 
 
-def build_ensemble(kind, y_train=None, groups=None, seed=42):
+def build_ensemble(kind, y_train=None, groups=None, seed=42, balance="weights", reducer=None):
     if kind == "vote":
-        return SoftVote(seed=seed)
+        return SoftVote(seed=seed, balance=balance, reducer=reducer)
     if kind == "stacking":
-        return GroupStacking(groups=groups, seed=seed)
+        return GroupStacking(groups=groups, seed=seed, balance=balance, reducer=reducer)
     raise ValueError(f"Ensemble inconnu : {kind}")
 
 

@@ -27,8 +27,8 @@ def p1_columns(df):
 def columns_for(df, feature_set=DEFAULT_SET):
     if feature_set == "all37":
         cols = p1_columns(df)
-        if len(cols) != 37:
-            raise ValueError(f"37 variables attendues, {len(cols)} trouvées")
+        if len(cols) not in (37, 66):
+            raise ValueError(f"37 (une dérivation) ou 66 (deux) variables attendues, {len(cols)} trouvées")
         return cols
     if feature_set == "lit15":
         missing = [c for c in LIT15 if c not in df.columns]
@@ -38,16 +38,16 @@ def columns_for(df, feature_set=DEFAULT_SET):
     raise ValueError(f"Jeu de variables inconnu : {feature_set} (all37 ou lit15)")
 
 
-def _annotated_record(record, data_dir):
+def _annotated_record(record, data_dir, lead="MLII", preprocessing=None, segmentation=None):
     from src.dataset import build_record_dataset
     from src.features import extract_all_features
     from src.literature_features import extract_literature_features
     from src.pipeline import full_options
     from src.preprocessing import prepare_record
     from src.segmentation import segment_record
-    prep, seg = full_options()
+    prep, seg = full_options(preprocessing, segmentation)
     with contextlib.redirect_stdout(io.StringIO()):
-        rec, processed = prepare_record(data_dir, str(record), "MLII", **prep)
+        rec, processed = prepare_record(data_dir, str(record), lead, **prep)
         segmented = segment_record(rec, processed, **seg)
         feats = pd.concat([extract_all_features(segmented), extract_literature_features(segmented)], axis=1)
         return build_record_dataset(str(record), segmented, feats)

@@ -65,7 +65,7 @@ def make_classifier(name, balance="weights", y_train=None, seed=42):
 
 def build_pipeline(name, balance="weights", y_train=None, seed=42, reducer=None):
     """Pipeline complet. `reducer` est réservé au prototype 2 (PCA, sélection de features)."""
-    steps = [("impute", SimpleImputer(strategy="median")), ("scale", StandardScaler())]
+    steps = [("impute", SimpleImputer(strategy="median", keep_empty_features=True)), ("scale", StandardScaler())]
     if reducer is not None:
         steps.append(("reduce", reducer))
     clf = make_classifier(name, balance, y_train, seed)
