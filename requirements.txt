@@ -9,3 +9,4 @@ PyWavelets
 xgboost
 ipykernel
 pytest
+neurokit2

@@ -1,0 +1,69 @@
+"""Jeux de variables du projet et datasets « pics annotés » qui les contiennent.
+
+- all37 : les 37 variables du prototype 1 (familles rythme, statistiques, QRS, Welch, DWT, STFT, CWT).
+- lit15 : jeu retenu après la revue de la littérature (docs/FEATURES_LITTERATURE.md) :
+          4 RR + 4 RR normalisés + 5 mesures du QRS + amplitude de l'onde T + 1 ondelette.
+"""
+import contextlib
+import io
+from pathlib import Path
+
+import pandas as pd
+
+from src.literature_features import QRS5, RR_ABS, RR_REL
+
+LIT15 = RR_ABS + RR_REL + QRS5 + ["t_amp_mv", "lead1_dwt_d3_ratio"]
+DEFAULT_SET = "lit15"
+LITERATURE_EXTRA = {"rr_next_mean_ratio", "t_amp_mv", "t_abs_mv", "t_latency_ms", "t_area_mv_s"}
+
+
+def p1_columns(df):
+    """Les 37 variables du prototype 1 présentes dans un tableau."""
+    from src.models import feature_columns
+    return [c for c in feature_columns(df)
+            if c not in LITERATURE_EXTRA and c != "ann_sample" and not c.startswith(("qrs_s", "t_s"))]
+
+
+def columns_for(df, feature_set=DEFAULT_SET):
+    if feature_set == "all37":
+        cols = p1_columns(df)
+        if len(cols) != 37:
+            raise ValueError(f"37 variables attendues, {len(cols)} trouvées")
+        return cols
+    if feature_set == "lit15":
+        missing = [c for c in LIT15 if c not in df.columns]
+        if missing:
+            raise KeyError(f"Variables absentes du tableau : {missing}")
+        return list(LIT15)
+    raise ValueError(f"Jeu de variables inconnu : {feature_set} (all37 ou lit15)")
+
+
+def _annotated_record(record, data_dir):
+    from src.dataset import build_record_dataset
+    from src.features import extract_all_features
+    from src.literature_features import extract_literature_features
+    from src.pipeline import full_options
+    from src.preprocessing import prepare_record
+    from src.segmentation import segment_record
+    prep, seg = full_options()
+    with contextlib.redirect_stdout(io.StringIO()):
+        rec, processed = prepare_record(data_dir, str(record), "MLII", **prep)
+        segmented = segment_record(rec, processed, **seg)
+        feats = pd.concat([extract_all_features(segmented), extract_literature_features(segmented)], axis=1)
+        return build_record_dataset(str(record), segmented, feats)
+
+
+def load_annotated(split, data_dir="data/mitdb", cache_dir="outputs/cache", n_jobs=-1):
+    """Dataset du prototype 1 (pics annotés, configuration par défaut) + variables de la littérature."""
+    from joblib import Parallel, delayed
+
+    from src.data_loader import DS1, DS2
+    path = Path(cache_dir) / f"annotated_lit_{split}.csv.gz"
+    if path.exists():
+        return pd.read_csv(path, dtype={"record": str})
+    path.parent.mkdir(parents=True, exist_ok=True)
+    records = {"DS1": DS1, "DS2": DS2}[split]
+    parts = Parallel(n_jobs=n_jobs)(delayed(_annotated_record)(r, data_dir) for r in records)
+    df = pd.concat(parts, ignore_index=True)
+    df.to_csv(path, index=False)
+    return df
