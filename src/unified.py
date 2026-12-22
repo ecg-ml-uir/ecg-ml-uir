@@ -28,7 +28,7 @@ def load_split(split, peaks="annotated", data_dir="data/mitdb", cache_dir="outpu
             f = root / (rec + ext)
             st = f.stat()
             signature.append((f.name, st.st_size, st.st_mtime_ns))
-    opts = dict(schema=2, split=split, peaks=peaks, lead=lead, prep=prep, seg=seg,
+    opts = dict(schema=3, split=split, peaks=peaks, lead=lead, prep=prep, seg=seg,
                 literature=with_literature, source=str(root), files=signature)
     key = hashlib.sha256(json.dumps(opts, sort_keys=True).encode()).hexdigest()[:16]
     path = Path(cache_dir) / f"unified_{split}_{key}.csv.gz"
@@ -103,7 +103,7 @@ def run(name, models, peaks="annotated", labels="expert", feature_set="all37", r
         raise ValueError("Le seuil de groupe doit être dans ]0,1[.")
     prep, seg = full_options(preprocessing, segmentation)
     kwargs = dict(peaks=peaks, data_dir=data_dir, n_jobs=n_jobs, lead=lead, preprocessing=prep,
-                  segmentation=seg, with_literature=feature_set=="lit15", use_cache=use_cache)
+                  segmentation=seg, with_literature=feature_set!="all37", use_cache=use_cache)
     ds1 = load_split("DS1", **kwargs)
     cols = feature_names(ds1, feature_set, families)
     X1 = ds1[cols].to_numpy(float)

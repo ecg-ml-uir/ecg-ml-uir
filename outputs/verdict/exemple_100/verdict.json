@@ -1,0 +1,13 @@
+{
+  "duration_min": 30.1,
+  "beats": 2270,
+  "abnormal_beats": 18,
+  "abnormal_share": 0.007929515418502203,
+  "abnormal_per_hour": 35.88923076923077,
+  "heart_rate_bpm": 75.43384615384615,
+  "alert_per_hour": 55.0,
+  "level": 1,
+  "verdict": "Battements anormaux isolés (sous le seuil d'alerte)",
+  "ecg_abnormal": 0,
+  "mean_score": 0.008037198334932327
+}

@@ -64,7 +64,7 @@ def predict_signal(artifact, signal, fs):
     target = artifact["fs"]
     x = resample_signal(signal, fs, target)
     df, raw = detected_features(x, target, artifact["detector"], artifact["preprocessing"],
-                                 artifact["segmentation"], artifact["feature_set"]=="lit15")
+                                 artifact["segmentation"], artifact["feature_set"]!="all37")
     if df.empty:
         return pd.DataFrame(columns=["sample", "r_peak", "time_s", "prediction", "score"]), raw
     X = df[artifact["columns"]].to_numpy(float)
@@ -76,12 +76,22 @@ def predict_signal(artifact, signal, fs):
     return out, raw
 
 
-def predict_record(artifact, record_path):
+def predict_record(artifact, record_path, with_verdict=False, alert_per_hour=None):
+    """Prédiction par battement ; avec with_verdict=True, renvoie aussi le verdict de l'ECG entier."""
     import wfdb
     r = wfdb.rdrecord(str(record_path))
     signal = select_lead(r.p_signal, r.sig_name, artifact["lead"])
     out, _ = predict_signal(artifact, signal, r.fs)
-    return out
+    if not with_verdict:
+        return out
+    return out, signal_verdict(artifact, out, len(signal) / r.fs, alert_per_hour)
+
+
+def signal_verdict(artifact, predictions, duration_s, alert_per_hour=None):
+    """Verdict de l'ECG entier à partir des décisions par battement (src/record_verdict.py)."""
+    from src.record_verdict import ALERT_BY_FEATURE_SET, ALERT_PER_HOUR, summarize_record
+    t = alert_per_hour or ALERT_BY_FEATURE_SET.get(artifact.get("feature_set"), ALERT_PER_HOUR)
+    return summarize_record(predictions, duration_s, t)
 
 
 def assess_record(artifact, record_path):

@@ -3,6 +3,8 @@
 - all37 : les 37 variables du prototype 1 (familles rythme, statistiques, QRS, Welch, DWT, STFT, CWT).
 - lit15 : jeu retenu après la revue de la littérature (docs/FEATURES_LITTERATURE.md) :
           4 RR + 4 RR normalisés + 5 mesures du QRS + amplitude de l'onde T + 1 ondelette.
+- clin44 : les 37 variables + 7 variables cliniques (onde P, intervalle PR, gabarits du patient,
+          onde T et délai R-T) : src/clinical_features.py.
 """
 import contextlib
 import io
@@ -14,7 +16,12 @@ from src.literature_features import QRS5, RR_ABS, RR_REL
 
 LIT15 = RR_ABS + RR_REL + QRS5 + ["t_amp_mv", "lead1_dwt_d3_ratio"]
 DEFAULT_SET = "lit15"
-LITERATURE_EXTRA = {"rr_next_mean_ratio", "t_amp_mv", "t_abs_mv", "t_latency_ms", "t_area_mv_s"}
+from src.clinical_features import CLINICAL_COLUMNS
+
+CLINICAL7 = CLINICAL_COLUMNS + ["t_amp_mv", "t_latency_ms"]
+FEATURE_SETS = ["all37", "lit15", "clin44"]
+LITERATURE_EXTRA = {"rr_next_mean_ratio", "t_amp_mv", "t_abs_mv", "t_latency_ms", "t_area_mv_s",
+                    *CLINICAL_COLUMNS}
 
 
 def p1_columns(df):
@@ -35,7 +42,12 @@ def columns_for(df, feature_set=DEFAULT_SET):
         if missing:
             raise KeyError(f"Variables absentes du tableau : {missing}")
         return list(LIT15)
-    raise ValueError(f"Jeu de variables inconnu : {feature_set} (all37 ou lit15)")
+    if feature_set == "clin44":
+        missing = [c for c in CLINICAL7 if c not in df.columns]
+        if missing:
+            raise KeyError(f"Variables absentes du tableau : {missing}")
+        return columns_for(df, "all37") + CLINICAL7
+    raise ValueError(f"Jeu de variables inconnu : {feature_set} (all37, lit15 ou clin44)")
 
 
 def _annotated_record(record, data_dir, lead="MLII", preprocessing=None, segmentation=None):

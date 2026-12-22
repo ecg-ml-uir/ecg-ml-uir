@@ -1,0 +1,4 @@
+model,feature_set,threshold,records,abnormal_records,tp,fn,tn,fp,sensitivity,specificity,accuracy,protocole
+xgb,all37,35.0,22,17,16,1,5,0,0.9411764705882353,1.0,0.9545454545454546,DS1 hors pli (choix du seuil)
+xgb,all37,35.0,22,14,13,1,4,4,0.9285714285714286,0.5,0.7727272727272727,DS2 (test unique)
+xgb,all37,35.0,21,13,12,1,4,4,0.9230769230769231,0.5,0.7619047619047619,DS2 strict (sans 202)

@@ -1,0 +1,7 @@
+{
+  "alert_per_hour": 55.0,
+  "reference_per_hour": 30.0,
+  "model": "xgb",
+  "feature_set": "clin44",
+  "peaks": "nk_neurokit"
+}

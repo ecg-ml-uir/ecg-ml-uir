@@ -6,6 +6,20 @@ Projet intégré de Machine Learning, 4e année Big Data & IA, UIR (2026-2027).
 
 **Groupe :** Mohammed El Ghali Cherkaoui Meknassi, Nada Ezzouine, Amine Fellah, Anas Chentouf
 
+## Étape 15 : variables cliniques et verdict par ECG (22 décembre 2026)
+
+- **Onde P, intervalle PR, gabarits du patient** (`--feature-set clin44` = 37 + 7 variables cliniques) : choisi sur DS1 (F1 hors pli 0,650 → 0,697), puis DS2 strict de bout en bout F1 0,617 → **0,697**, précision 0,549 → 0,700. Les battements S restent le point faible.
+- **Verdict par ECG** : `--predict-record` écrit aussi `verdict.json` (« aucun battement anormal », « battements isolés », « anomalies fréquentes : à faire relire »), et la démo Streamlit l'affiche. Le seuil d'alerte (55 battements anormaux par heure) est choisi sur DS1. Sur DS2, 18 ECG sur 22 sont bien classés : sensibilité 12/14, spécificité 6/8.
+- Détails, erreurs et limites : **[docs/CLINIQUE_VERDICT.md](docs/CLINIQUE_VERDICT.md)**. Rapport et présentation réunis : `docs/Rapport_Final_ECG.pdf`, `docs/Presentation_Finale_ECG.pdf`.
+- INCART n'a pas encore été relancée avec `clin44` (PhysioNet inaccessible depuis l'environnement de travail) : `python download_data.py`, puis la commande `--external-dir` avec le modèle `xgb_ds1_clin44.joblib`.
+
+```bash
+python main.py --peaks nk_neurokit --model xgb --feature-set clin44 --cv 5 --final-test --save-model outputs/models/xgb_ds1_clin44.joblib --output-dir outputs/clinique --name detecte_clin44
+python main.py --model-file outputs/models/xgb_ds1_clin44.joblib --predict-record data/mitdb/232
+python main.py --model-file outputs/models/xgb_ds1_clin44.joblib --external-dir data/incartdb --output-dir outputs/clinique/incart
+python record_verdict_study.py --feature-set clin44 --output-dir outputs/verdict_clin44
+```
+
 ## Finalisation (22 décembre 2026)
 
 **INCART a été évaluée sur les 75 enregistrements (32 patients)**, sans réentraînement sur la base externe. XGBoost, 37 variables, pics NeuroKit2, labels experts et apprentissage DS1 : F1 événementiel 0,801, précision 0,710, rappel 0,917 ; IC 95 % par bootstrap patient du F1 : [0,689 ; 0,883]. DS2 strict : F1 0,617 de bout en bout (0,632 sur les battements appariés).
@@ -122,6 +136,8 @@ régression logistique, mais pas avec XGBoost, qui reste le modèle de décision
 - **Prototype 3** : les annotations ne servent qu'à évaluer (appariement ±150 ms) ; le clustering ne voit aucun label.
 
 ## Documents
+- **`docs/Rapport_Final_ECG.pdf` et `docs/Presentation_Finale_ECG.pdf` : rapport (16 pages) et présentation (20 diapositives) finaux, qui réunissent les trois prototypes, INCART, les variables cliniques et le verdict par ECG**
+- `docs/CLINIQUE_VERDICT.md`, `finalisation/etape15_variables_cliniques_verdict.ipynb` : étape 15
 - `docs/Rapport_Projet_ECG.pdf` et `docs/Presentation_Projet_ECG.pdf` : rapport et présentation historiques
 - [Rapport de finalisation (PDF)](docs/Rapport_Finalisation_ECG.pdf) et [présentation de finalisation (PDF)](docs/Presentation_Finalisation_ECG.pdf) : compléments avec résultats INCART et limites.
 - `python generate_finalisation_docs.py --assemble` : régénère les compléments et assemble les PDF complets localement.

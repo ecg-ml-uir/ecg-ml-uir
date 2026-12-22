@@ -1,0 +1,42 @@
+{
+  "data_dir": "data/mitdb",
+  "output_dir": "outputs/clinique",
+  "lead": "MLII",
+  "baseline": "median",
+  "filter_method": "bandpass",
+  "low": 0.5,
+  "high": 40.0,
+  "order": 4,
+  "norm": "zscore",
+  "pre": 0.25,
+  "post": 0.45,
+  "search": 0.05,
+  "rr_local": 10,
+  "no_align": false,
+  "bbb_abnormal": false,
+  "features": [
+    "all"
+  ],
+  "dim_red": "none",
+  "k": null,
+  "peaks": "nk_neurokit",
+  "labels": "expert",
+  "k_clusters": 2,
+  "dominant_share": 0.15,
+  "feature_set": "all37",
+  "model": [
+    "xgb"
+  ],
+  "balance": "weights",
+  "cv": 5,
+  "min_recall": null,
+  "final_test": true,
+  "jobs": -1,
+  "no_cache": false,
+  "name": "detecte_all37",
+  "save_model": null,
+  "model_file": null,
+  "predict_record": null,
+  "alert_per_hour": null,
+  "external_dir": null
+}
