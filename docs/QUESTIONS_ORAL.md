@@ -39,3 +39,11 @@
 5. Comment pondérer rappel S, V et F, au-delà du F1 global ?
 6. Pour le prototype 3, définir une évaluation des pics R, une correspondance bijective annotations/pics et une tolérance temporelle avant de tester.
 7. Est-il possible d'obtenir un nouveau jeu externe indépendant, puisque DS2 a déjà été consulté ?
+
+## Finalisation (22 décembre 2026)
+
+- **INCART ?** Test réalisé sur les 75 ECG, 32 patients. Modèle XGBoost 37 variables, entraîné uniquement sur DS1, puis II rééchantillonnée à 360 Hz. F1 événementiel 0,801, rappel 0,917, précision 0,710. IC 95 % F1 [0,689 ; 0,883] par bootstrap patient. Le niveau de performance peut varier car les cohortes diffèrent.
+- **Évaluation complète ?** Sur DS2 strict, F1 0,632 si l'on ignore les pics manqués/non appariés ; F1 0,617 en comptant les événements. Les détections non appariées étiquetées anormales sont des FP et les anomalies manquées des FN.
+- **Justification du seuil 15 % ?** Une heuristique de rythme dominant, pas un seuil clinique. Le seuil 25 % / eps ×1 atteint 0,455 de F1 moyen DS1 face à 0,399 pour 15 % / eps ×1 ; dispersion élevée, pas de nouveau choix sur DS2/INCART.
+- **Démo sans annotations ?** Oui, le modèle sauvegardé traite un record .hea/.dat sans .atr ou un signal CSV via Streamlit. Traitement hors ligne (RR futur, normalisation globale), non clinique.
+- **Pourquoi pas PCA pour INCART ?** Le F1 DS2 strict historique de 0,764 est un résultat de test, pas un critère de sélection ; sur DS1 le XGB PCA a un F1 moyen inférieur à XGB sans PCA.

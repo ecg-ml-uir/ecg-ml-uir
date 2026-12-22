@@ -21,3 +21,10 @@ outputs/datasets/
 .vscode/
 .DS_Store
 Thumbs.db
+
+# Modèles locaux sérialisés (ne jamais charger de fichier non fiable)
+outputs/models/
+*.joblib
+
+# PDF assemblés à partir des documents versionnés
+docs/*_final.pdf
