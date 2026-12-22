@@ -25,7 +25,7 @@ MODEL_LABELS = {
     "knn": "KNN",
     "xgb": "XGBoost",
 }
-META_COLUMNS = ["record", "sample", "r_peak", "symbol", "aami", "label"]
+META_COLUMNS = ["record", "sample", "r_peak", "ann_sample", "symbol", "aami", "label"]
 
 
 def feature_columns(df):

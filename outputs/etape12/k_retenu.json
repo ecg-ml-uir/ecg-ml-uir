@@ -1,0 +1,1 @@
+{"kmeans": 2, "cah": 2, "dbscan": null, "rule": "meilleure silhouette sur DS1, chaque groupe >= 1 % des battements"}
