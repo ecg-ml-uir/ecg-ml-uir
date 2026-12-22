@@ -139,6 +139,7 @@ régression logistique, mais pas avec XGBoost, qui reste le modèle de décision
 ## Documents
 - **`docs/Rapport_Final_ECG.pdf` et `docs/Presentation_Finale_ECG.pdf` : rapport (16 pages) et présentation (20 diapositives) finaux, qui réunissent les trois prototypes, INCART, les variables cliniques et le verdict par ECG**
 - `docs/CLINIQUE_VERDICT.md`, `finalisation/etape15_variables_cliniques_verdict.ipynb` : étape 15
+- `python figures_presentation.py` : régénère dans `outputs/figures/` les figures du rapport et de la présentation finaux (pipeline, temps / fréquence, patients 233 et 232 classés, verdict sur les vrais ECG 212 et 213). Les autres figures viennent de `prototype1/` (étapes 3-4), `revision.py`, `run_prototype3.py` et `clinique_verdict_figures.py`.
 - `docs/Rapport_Projet_ECG.pdf` et `docs/Presentation_Projet_ECG.pdf` : rapport et présentation historiques
 - [Rapport de finalisation (PDF)](docs/Rapport_Finalisation_ECG.pdf) et [présentation de finalisation (PDF)](docs/Presentation_Finalisation_ECG.pdf) : compléments avec résultats INCART et limites.
 - `python generate_finalisation_docs.py --assemble` : régénère les compléments et assemble les PDF complets localement.
